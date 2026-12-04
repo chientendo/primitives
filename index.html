@@ -5,40 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>PRIMITIVES · machine loop</title>
     <style>
-      /* Bundled locally: no CDN, no request off this machine. */
-      @font-face {
-        font-family: "Space Grotesk";
-        src: url("assets/SpaceGrotesk-Regular.ttf") format("truetype");
-        font-weight: 400;
-      }
-      @font-face {
-        font-family: "Space Grotesk";
-        src: url("assets/SpaceGrotesk-Medium.ttf") format("truetype");
-        font-weight: 500;
-      }
-      @font-face {
-        font-family: "Space Grotesk";
-        src: url("assets/SpaceGrotesk-Bold.ttf") format("truetype");
-        font-weight: 700;
-      }
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-      }
       :root {
-        --page: #f6f6f4;
-        --card: #fff;
-        --line: #e2e2de;
-        --ink: #181818;
-        --muted: #8a8a86;
-        --accent: #14c428;
-        --button: #eaeae7;
-        --button-hover: #e0e0dc;
-        font-family: "Space Grotesk", system-ui, sans-serif;
+        font-family: ui-monospace, Menlo, monospace;
         font-size: 14px;
-        color: var(--ink);
-        background: var(--page);
+        color: #000;
+        background: #fff;
       }
       body {
         max-width: 1100px;
@@ -47,180 +18,98 @@
       }
       h1 {
         font-size: 20px;
-        font-weight: 500;
         margin: 0 0 16px;
       }
       h2 {
         font-size: 16px;
-        font-weight: 500;
         margin: 0 0 8px;
       }
-      h3 {
-        margin: 0;
-        font-size: 12px;
-        font-weight: 500;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--muted);
-      }
       fieldset {
-        /* Fieldsets refuse to shrink below their content by default. */
-        min-width: 0;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        background: var(--card);
+        border: 1px solid #000;
         margin: 0 0 16px;
-        padding: 16px;
+        padding: 12px;
       }
       label {
         display: block;
-        margin: 0 0 10px;
-        color: var(--muted);
+        margin: 0 0 8px;
       }
       input,
       select,
       textarea,
       button {
         font: inherit;
-        color: var(--ink);
+      }
+      /* Keep the form from pushing the page sideways on a narrow window. */
+      fieldset {
+        min-width: 0;
       }
       input,
       select,
       textarea {
         max-width: 100%;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--card);
-        padding: 6px 8px;
-      }
-      input:not([type="checkbox"]),
-      select,
-      textarea {
-        width: 100%;
       }
       textarea {
         width: 100%;
         height: 260px;
-        font-family: ui-monospace, Menlo, monospace;
-        font-size: 12px;
-      }
-      button {
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--button);
-        padding: 7px 14px;
-        cursor: pointer;
-      }
-      button:hover:not(:disabled) {
-        background: var(--button-hover);
-      }
-      button:disabled {
-        opacity: 0.45;
-        cursor: default;
-      }
-      .primary {
-        border-color: var(--accent);
-        background: var(--accent);
-        font-weight: 500;
-      }
-      .primary:hover:not(:disabled) {
-        background: #10b223;
-      }
-      button:focus-visible,
-      summary:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
       }
       section {
-        border-top: 1px solid var(--line);
+        border-top: 1px solid #000;
         padding: 12px 0;
       }
       .drafts {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-        gap: 12px;
-      }
-      .card {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        background: var(--card);
-        padding: 12px;
-      }
-      .card p {
-        margin: 0;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 16px;
       }
       .drafts svg {
         display: block;
         width: 100%;
         height: auto;
-        border: 1px solid var(--line);
-        border-radius: 6px;
+        border: 1px solid #000;
       }
       .chosen {
-        font-weight: 500;
+        font-weight: bold;
       }
       .warning {
         color: #b00000;
-      }
-      .thoughts {
-        color: var(--muted);
       }
       p {
         margin: 0 0 8px;
         white-space: pre-wrap;
       }
-      dialog {
-        width: min(1400px, 94vw);
-        max-height: 92vh;
-        padding: 0;
-        border: 1px solid var(--line);
-        border-radius: 14px;
-        background: var(--page);
-        color: var(--ink);
+      /* The filter belongs on the root, or the page background stays white. */
+      html.is-inverted {
+        filter: invert(1);
       }
-      dialog::backdrop {
-        background: rgb(24 24 24 / 0.35);
-        backdrop-filter: blur(6px);
+      .invert {
+        position: fixed;
+        top: 16px;
+        right: 16px;
+        background: #fff;
+        border: 1px solid #000;
+      }
+      /* The viewer only needs a size; everything else stays plain. */
+      dialog {
+        width: min(1100px, 94vw);
+        max-height: 92vh;
       }
       .viewer {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+        grid-template-columns: 1fr 360px;
         max-height: 92vh;
       }
       .viewer-work {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-        background: var(--card);
+        padding: 8px;
       }
       .viewer-work svg {
+        display: block;
         max-width: 100%;
-        max-height: calc(92vh - 32px);
+        max-height: calc(92vh - 16px);
       }
       .viewer-panel {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
         overflow: auto;
-        padding: 16px;
-        border-left: 1px solid var(--line);
-      }
-      .viewer-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-      }
-      .viewer-panel h2 {
-        margin: 0;
-      }
-      .viewer-actions {
-        display: flex;
-        gap: 8px;
+        padding: 8px;
+        border-left: 1px solid #000;
       }
       @media (max-width: 820px) {
         .viewer {
@@ -231,13 +120,14 @@
         }
         .viewer-panel {
           border-left: 0;
-          border-top: 1px solid var(--line);
+          border-top: 1px solid #000;
         }
       }
     </style>
   </head>
   <body>
     <h1>PRIMITIVES · machine loop</h1>
+    <button id="invertButton" type="button" class="invert">Invert</button>
 
     <details>
       <summary>Settings</summary>
@@ -263,7 +153,7 @@
         Custom prompt (replaces the list)
         <input id="customPromptInput" size="60" />
       </label>
-      <button id="runButton" type="button" class="primary">Run</button>
+      <button id="runButton" type="button">Run</button>
       <button id="stopButton" type="button" disabled>
         Stop after this attempt
       </button>
@@ -295,7 +185,7 @@
             <button id="viewerCloseButton" type="button">Close</button>
           </div>
           <div class="viewer-actions">
-            <button id="saveSvgButton" type="button" class="primary">
+            <button id="saveSvgButton" type="button">
               Save SVG
             </button>
             <button id="savePngButton" type="button">Save PNG</button>
@@ -437,6 +327,7 @@
         critic: document.querySelector("#criticVoiceSelect"),
       };
       const timeline = document.querySelector("#timeline");
+      const invertButton = document.querySelector("#invertButton");
       const draftDialog = document.querySelector("#draftDialog");
       const viewerWork = document.querySelector("#viewerWork");
       const viewerHeading = document.querySelector("#viewerHeading");
@@ -1262,8 +1153,8 @@
       }
 
       function showDraft(grid, draft) {
-        const card = appendElement(grid, "div", "", "card");
-        appendElement(card, "h3", `Attempt ${draft.attempt}`);
+        const card = appendElement(grid, "div");
+        appendElement(card, "h2", `Attempt ${draft.attempt}`);
         if (!draft.isReadable) {
           appendElement(card, "p", "Unreadable answer, counted as an attempt.", "warning");
           appendElement(card, "p", draft.rawText.slice(0, 500));
@@ -1688,6 +1579,9 @@
         draftDialog.addEventListener("click", (event) => {
           if (event.target === draftDialog) draftDialog.close();
         });
+        invertButton.addEventListener("click", () =>
+          document.documentElement.classList.toggle("is-inverted"),
+        );
         saveSvgButton.addEventListener("click", () =>
           downloadFile(`${getDraftFileStem(viewerDraft)}.svg`, viewerDraft.svg, "image/svg+xml"),
         );
