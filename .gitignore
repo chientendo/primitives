@@ -1,0 +1,10 @@
+# macOS metadata, e.g. on the external drive
+.DS_Store
+._*
+# downloaded runs stay out of git unless added on purpose
+run-*.json
+final-*.svg
+.env
+attempt-*.svg
+attempt-*.png
+timelapse-*

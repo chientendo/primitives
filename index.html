@@ -1,0 +1,1711 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PRIMITIVES · machine loop</title>
+    <style>
+      /* Bundled locally: no CDN, no request off this machine. */
+      @font-face {
+        font-family: "Space Grotesk";
+        src: url("assets/SpaceGrotesk-Regular.ttf") format("truetype");
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: "Space Grotesk";
+        src: url("assets/SpaceGrotesk-Medium.ttf") format("truetype");
+        font-weight: 500;
+      }
+      @font-face {
+        font-family: "Space Grotesk";
+        src: url("assets/SpaceGrotesk-Bold.ttf") format("truetype");
+        font-weight: 700;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      :root {
+        --page: #f6f6f4;
+        --card: #fff;
+        --line: #e2e2de;
+        --ink: #181818;
+        --muted: #8a8a86;
+        --accent: #14c428;
+        --button: #eaeae7;
+        --button-hover: #e0e0dc;
+        font-family: "Space Grotesk", system-ui, sans-serif;
+        font-size: 14px;
+        color: var(--ink);
+        background: var(--page);
+      }
+      body {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      h1 {
+        font-size: 20px;
+        font-weight: 500;
+        margin: 0 0 16px;
+      }
+      h2 {
+        font-size: 16px;
+        font-weight: 500;
+        margin: 0 0 8px;
+      }
+      h3 {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      fieldset {
+        /* Fieldsets refuse to shrink below their content by default. */
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--card);
+        margin: 0 0 16px;
+        padding: 16px;
+      }
+      label {
+        display: block;
+        margin: 0 0 10px;
+        color: var(--muted);
+      }
+      input,
+      select,
+      textarea,
+      button {
+        font: inherit;
+        color: var(--ink);
+      }
+      input,
+      select,
+      textarea {
+        max-width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        padding: 6px 8px;
+      }
+      input:not([type="checkbox"]),
+      select,
+      textarea {
+        width: 100%;
+      }
+      textarea {
+        width: 100%;
+        height: 260px;
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 12px;
+      }
+      button {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--button);
+        padding: 7px 14px;
+        cursor: pointer;
+      }
+      button:hover:not(:disabled) {
+        background: var(--button-hover);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        font-weight: 500;
+      }
+      .primary:hover:not(:disabled) {
+        background: #10b223;
+      }
+      button:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      section {
+        border-top: 1px solid var(--line);
+        padding: 12px 0;
+      }
+      .drafts {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 12px;
+      }
+      .card {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--card);
+        padding: 12px;
+      }
+      .card p {
+        margin: 0;
+      }
+      .drafts svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+      }
+      .chosen {
+        font-weight: 500;
+      }
+      .warning {
+        color: #b00000;
+      }
+      .thoughts {
+        color: var(--muted);
+      }
+      p {
+        margin: 0 0 8px;
+        white-space: pre-wrap;
+      }
+      dialog {
+        width: min(1400px, 94vw);
+        max-height: 92vh;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--page);
+        color: var(--ink);
+      }
+      dialog::backdrop {
+        background: rgb(24 24 24 / 0.35);
+        backdrop-filter: blur(6px);
+      }
+      .viewer {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+        max-height: 92vh;
+      }
+      .viewer-work {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: var(--card);
+      }
+      .viewer-work svg {
+        max-width: 100%;
+        max-height: calc(92vh - 32px);
+      }
+      .viewer-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        overflow: auto;
+        padding: 16px;
+        border-left: 1px solid var(--line);
+      }
+      .viewer-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .viewer-panel h2 {
+        margin: 0;
+      }
+      .viewer-actions {
+        display: flex;
+        gap: 8px;
+      }
+      @media (max-width: 820px) {
+        .viewer {
+          grid-template-columns: 1fr;
+        }
+        .viewer-work svg {
+          max-height: 40vh;
+        }
+        .viewer-panel {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>PRIMITIVES · machine loop</h1>
+
+    <details>
+      <summary>Settings</summary>
+      <fieldset>
+        <label>
+          Anthropic API key (kept in this browser only)
+          <input id="apiKeyInput" type="password" autocomplete="off" size="50" />
+        </label>
+        <label>
+          Agent config (JSON)
+          <textarea id="agentConfigInput" spellcheck="false"></textarea>
+        </label>
+        <button id="resetConfigButton" type="button">Reset config</button>
+        <label>Ideator voice <select id="ideatorVoiceSelect"></select></label>
+        <label>Maker voice <select id="makerVoiceSelect"></select></label>
+        <label>Critic voice <select id="criticVoiceSelect"></select></label>
+      </fieldset>
+    </details>
+
+    <fieldset>
+      <label>Prompt <select id="promptSelect"></select></label>
+      <label>
+        Custom prompt (replaces the list)
+        <input id="customPromptInput" size="60" />
+      </label>
+      <button id="runButton" type="button" class="primary">Run</button>
+      <button id="stopButton" type="button" disabled>
+        Stop after this attempt
+      </button>
+      <button id="downloadRunButton" type="button" disabled>
+        Download run (.json)
+      </button>
+      <button id="downloadFinalButton" type="button" disabled>
+        Download final (.svg)
+      </button>
+      <label>
+        <input id="muteInput" type="checkbox" /> Mute (no voices, full speed)
+      </label>
+      <button id="videoButton" type="button" disabled>
+        Make timelapse video
+      </button>
+      <label>Load run (.json) <input id="loadRunInput" type="file" accept=".json,application/json" /></label>
+      <p>The agents speak to each other for the audience. The Critic never receives these lines: it judges only the image and the prompt.</p>
+    </fieldset>
+
+    <p id="statusText" role="status"></p>
+    <div id="timeline"></div>
+
+    <dialog id="draftDialog">
+      <div class="viewer">
+        <div class="viewer-work" id="viewerWork"></div>
+        <aside class="viewer-panel">
+          <div class="viewer-bar">
+            <h2 id="viewerHeading"></h2>
+            <button id="viewerCloseButton" type="button">Close</button>
+          </div>
+          <div class="viewer-actions">
+            <button id="saveSvgButton" type="button" class="primary">
+              Save SVG
+            </button>
+            <button id="savePngButton" type="button">Save PNG</button>
+          </div>
+          <div id="viewerInfo"></div>
+        </aside>
+      </div>
+    </dialog>
+
+    <script>
+      "use strict";
+
+      // A3 portrait, 1 unit = 0.1 mm
+      const CANVAS_WIDTH = 2970;
+      const CANVAS_HEIGHT = 4200;
+      const MIN_SIZE = 100;
+      const MAX_SIZE = 2970;
+      const KINDS = ["circle", "square", "triangle"];
+      const FILLS = ["black", "white"];
+      const MAX_SKEW = 60;
+      // An equilateral triangle's height is its width times this.
+      const EQUILATERAL_RATIO = 0.866;
+      const APPROACH_COUNT = 5;
+      const SCORE_THRESHOLD = 95;
+      // Attempts in a row without a new best score before the concept is switched.
+      const STAGNATION_LIMIT = 5;
+      const MAX_TITLE_WORDS = 5;
+      const OUTPUT_LANGUAGE = "English";
+      const CRITIC_IMAGE_HEIGHT = 1024;
+      // Timelapse: A3 image plus a caption bar, seconds per frame type.
+      const VIDEO_WIDTH = 1080;
+      const VIDEO_IMAGE_HEIGHT = Math.round((VIDEO_WIDTH * CANVAS_HEIGHT) / CANVAS_WIDTH);
+      const VIDEO_CAPTION_HEIGHT = 240;
+      const VIDEO_SECONDS = { card: 2, attempt: 0.5, final: 3 };
+      const AGENT_NAMES = ["ideator", "maker", "critic"];
+      const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
+      const STORAGE_KEYS = {
+        apiKey: "primitives.apiKey",
+        agentConfig: "primitives.agentConfig",
+        voicePrefix: "primitives.voice.",
+      };
+
+      // Filled into {{NAME}} placeholders in agents/*.md and saved with every run.
+      const SETTINGS = {
+        CANVAS_WIDTH,
+        CANVAS_HEIGHT,
+        MIN_SIZE,
+        MAX_SIZE,
+        MAX_SKEW,
+        APPROACH_COUNT,
+        SCORE_THRESHOLD,
+        STAGNATION_LIMIT,
+        MAX_TITLE_WORDS,
+        OUTPUT_LANGUAGE,
+        CRITIC_IMAGE_HEIGHT,
+      };
+
+      // Local Ollama for now; see AGENTS.md for the Claude config.
+      // reasoningEffort "none": hidden thinking would eat the token budget.
+      const DEFAULT_AGENT_CONFIG = {
+        ideator: {
+          provider: "openaiCompatible",
+          baseUrl: "http://localhost:11434/v1",
+          model: "qwen3-vl:8b-instruct",
+          reasoningEffort: "none",
+          temperature: 1,
+          maxTokens: 8000,
+        },
+        maker: {
+          provider: "openaiCompatible",
+          baseUrl: "http://localhost:11434/v1",
+          model: "qwen3-vl:8b-instruct",
+          reasoningEffort: "none",
+          temperature: 0.7,
+          maxTokens: 16000,
+        },
+        critic: {
+          provider: "openaiCompatible",
+          baseUrl: "http://localhost:11434/v1",
+          model: "qwen3-vl:8b-instruct",
+          reasoningEffort: "none",
+          temperature: 0,
+          maxTokens: 4000,
+        },
+      };
+
+      // Prompt pool from the concept (Notion, V4); de is the original.
+      const PROMPT_POOL = [
+        ["Emotion and abstract meaning", "loneliness", "Visualize loneliness.", "Visualisiere Einsamkeit."],
+        ["Emotion and abstract meaning", "freedom", "Visualize freedom.", "Visualisiere Freiheit."],
+        ["Emotion and abstract meaning", "contradiction", "Visualize a contradiction.", "Visualisiere einen Widerspruch."],
+        ["Sensory perception", "loud", "Visualize loudness (loud).", "Visualisiere Lautstärke (laut)."],
+        ["Sensory perception", "quiet", "Visualize quiet.", "Visualisiere Leise."],
+        ["Sensory perception", "calm", "Visualize calm.", "Visualisiere Ruhe."],
+        ["Sensory perception", "restlessness", "Visualize restlessness.", "Visualisiere Unruhe."],
+        ["Spatial relations", "front", "Visualize front.", "Visualisiere vorne."],
+        ["Spatial relations", "back", "Visualize back.", "Visualisiere hinten."],
+        ["Spatial relations", "closeness", "Visualize closeness.", "Visualisiere Nähe."],
+        ["Spatial relations", "distance", "Visualize distance.", "Visualisiere Distanz."],
+        ["Spatial relations", "depth", "Visualize depth.", "Visualisiere Tiefe."],
+        ["Order and balance", "symmetry", "Visualize symmetry.", "Visualisiere Symmetrie."],
+        ["Order and balance", "asymmetry", "Visualize asymmetry.", "Visualisiere Asymmetrie."],
+        ["Order and balance", "balance", "Visualize balance (equilibrium).", "Visualisiere Balance (Gleichgewicht)."],
+        ["Order and balance", "imbalance", "Visualize imbalance (disequilibrium).", "Visualisiere Imbalance (Ungleichgewicht)."],
+        ["Order and balance", "order", "Visualize order.", "Visualisiere Ordnung."],
+        ["Order and balance", "chaos", "Visualize chaos.", "Visualisiere Chaos."],
+        ["Design fundamentals", "contrast", "Visualize contrast.", "Visualisiere Kontrast."],
+        ["Design fundamentals", "hierarchy", "Visualize hierarchy.", "Visualisiere Hierarchie."],
+        ["Design fundamentals", "rhythm", "Visualize rhythm.", "Visualisiere Rhythmus."],
+        ["Design fundamentals", "repetition", "Visualize repetition.", "Visualisiere Wiederholung."],
+        ["Design fundamentals", "dominance", "Visualize dominance.", "Visualisiere Dominanz."],
+        ["Design fundamentals", "tension", "Visualize tension.", "Visualisiere Spannung."],
+        ["Design fundamentals", "dynamism", "Visualize dynamism.", "Visualisiere Dynamik."],
+        ["Design fundamentals", "stasis", "Visualize stasis.", "Visualisiere Statik."],
+        ["Design fundamentals", "unity", "Visualize unity.", "Visualisiere Einheit."],
+        ["Design fundamentals", "variety", "Visualize variety.", "Visualisiere Vielfalt."],
+        ["Design fundamentals", "figure-ground", "Visualize figure and ground.", "Visualisiere Figur und Grund."],
+        ["Gestalt principles", "proximity", "Visualize proximity as a grouping principle.", "Visualisiere Nähe als Gruppierungsprinzip."],
+        ["Gestalt principles", "similarity", "Visualize similarity.", "Visualisiere Ähnlichkeit."],
+        ["Gestalt principles", "closure", "Visualize closure.", "Visualisiere Geschlossenheit."],
+        ["Gestalt principles", "good-continuation", "Visualize good continuation.", "Visualisiere gute Fortsetzung."],
+      ].map(([category, id, en, de]) => ({ category, id, en, de }));
+
+      const promptSelect = document.querySelector("#promptSelect");
+      const customPromptInput = document.querySelector("#customPromptInput");
+      const apiKeyInput = document.querySelector("#apiKeyInput");
+      const agentConfigInput = document.querySelector("#agentConfigInput");
+      const runButton = document.querySelector("#runButton");
+      const stopButton = document.querySelector("#stopButton");
+      const downloadRunButton = document.querySelector("#downloadRunButton");
+      const downloadFinalButton = document.querySelector("#downloadFinalButton");
+      const statusText = document.querySelector("#statusText");
+      const muteInput = document.querySelector("#muteInput");
+      const videoButton = document.querySelector("#videoButton");
+      const loadRunInput = document.querySelector("#loadRunInput");
+      const voiceSelects = {
+        ideator: document.querySelector("#ideatorVoiceSelect"),
+        maker: document.querySelector("#makerVoiceSelect"),
+        critic: document.querySelector("#criticVoiceSelect"),
+      };
+      const timeline = document.querySelector("#timeline");
+      const draftDialog = document.querySelector("#draftDialog");
+      const viewerWork = document.querySelector("#viewerWork");
+      const viewerHeading = document.querySelector("#viewerHeading");
+      const viewerInfo = document.querySelector("#viewerInfo");
+      const viewerCloseButton = document.querySelector("#viewerCloseButton");
+      const saveSvgButton = document.querySelector("#saveSvgButton");
+      const savePngButton = document.querySelector("#savePngButton");
+
+      let currentRun = null;
+      let viewerDraft = null;
+      let isStopRequested = false;
+      let speechQueue = Promise.resolve();
+
+      // ---------- Reading model output ----------
+
+      function extractJson(text) {
+        const candidates = [
+          text,
+          text.match(/```(?:json)?\s*([\s\S]*?)```/)?.[1],
+          text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1),
+        ];
+        for (const candidate of candidates) {
+          if (!candidate) continue;
+          try {
+            return JSON.parse(candidate);
+          } catch {
+            // try the next candidate
+          }
+        }
+        return null;
+      }
+
+      // Lenient by design: draw what can be drawn, report every deviation, fix nothing silently.
+      function readComposition(parsed) {
+        const warnings = [];
+        const rawShapes = Array.isArray(parsed) ? parsed : parsed?.shapes;
+        const title = typeof parsed?.title === "string" ? parsed.title.trim() : "";
+        if (!title) warnings.push("No title.");
+        if (title.split(/\s+/).length > MAX_TITLE_WORDS) {
+          warnings.push(`Title has more than ${MAX_TITLE_WORDS} words.`);
+        }
+        if (!Array.isArray(rawShapes)) {
+          warnings.push('No "shapes" array found.');
+          return { shapes: [], title, warnings };
+        }
+
+        const shapes = [];
+        rawShapes.forEach((rawShape, index) => {
+          const label = `Shape ${index + 1}`;
+          const kind = String(rawShape?.kind ?? "").toLowerCase();
+          if (!KINDS.includes(kind)) {
+            warnings.push(`${label}: unknown kind "${rawShape?.kind}", skipped.`);
+            return;
+          }
+          // Older runs give one "size": an undeformed shape (equilateral triangle).
+          const hasSizeOnly = !("width" in rawShape) && !("height" in rawShape);
+          const width = hasSizeOnly ? rawShape.size : rawShape.width;
+          const height = hasSizeOnly
+            ? (kind === "triangle" ? Math.round(rawShape.size * EQUILATERAL_RATIO) : rawShape.size)
+            : rawShape.height;
+          const missingFields = Object.entries({ x: rawShape.x, y: rawShape.y, width, height })
+            .filter(([, value]) => !Number.isFinite(value))
+            .map(([field]) => field);
+          if (missingFields.length > 0) {
+            warnings.push(`${label}: missing or invalid ${missingFields.join(", ")}, skipped.`);
+            return;
+          }
+          if (width <= 0 || height <= 0) {
+            warnings.push(`${label}: width and height must be positive (no mirroring), skipped.`);
+            return;
+          }
+          const hasRotation = Number.isFinite(rawShape.rotation);
+          if (!hasRotation) warnings.push(`${label}: no rotation, 0 assumed.`);
+          const fill = rawShape.fill ?? "black";
+          if (!FILLS.includes(fill)) warnings.push(`${label}: unknown fill "${fill}", drawn black.`);
+          const shape = {
+            kind,
+            x: rawShape.x,
+            y: rawShape.y,
+            width,
+            height,
+            skew: Number.isFinite(rawShape.skew) ? rawShape.skew : 0,
+            rotation: hasRotation ? rawShape.rotation : 0,
+            fill: FILLS.includes(fill) ? fill : "black",
+          };
+          if (Object.values(shape).some((value) => typeof value === "number" && !Number.isInteger(value))) {
+            warnings.push(`${label}: non-integer value.`);
+          }
+          for (const field of ["width", "height"]) {
+            if (shape[field] < MIN_SIZE || shape[field] > MAX_SIZE) {
+              warnings.push(`${label}: ${field} ${shape[field]} outside ${MIN_SIZE}–${MAX_SIZE}.`);
+            }
+          }
+          if (Math.abs(shape.skew) > MAX_SKEW) {
+            warnings.push(`${label}: skew ${shape.skew} outside ±${MAX_SKEW}.`);
+          }
+          if (shape.rotation < 0 || shape.rotation > 359) {
+            warnings.push(`${label}: rotation ${shape.rotation} outside 0–359.`);
+          }
+          shapes.push(shape);
+        });
+        if (shapes.length === 0) warnings.push("No drawable shapes.");
+        return { shapes, title, warnings };
+      }
+
+      // ---------- Rendering ----------
+
+      // Unit shapes centred on (0, 0); the triangle on its centroid, apex up.
+      const UNIT_SHAPES = {
+        circle: '<circle r="0.5"',
+        square: '<rect x="-0.5" y="-0.5" width="1" height="1"',
+        triangle: '<polygon points="0,-0.6667 0.5,0.3333 -0.5,0.3333"',
+      };
+
+      // SVG applies transforms right to left: scale, then skew, then rotate, then move.
+      // Shapes may run over the edge; the SVG viewport crops them.
+      // Only validated numbers and known kinds and fills reach this markup.
+      function renderSvg(shapes) {
+        const elements = shapes.map(
+          (shape) =>
+            `${UNIT_SHAPES[shape.kind]} fill="${shape.fill === "white" ? "#fff" : "#000"}" ` +
+            `transform="translate(${shape.x} ${shape.y}) rotate(${shape.rotation}) skewX(${shape.skew}) scale(${shape.width} ${shape.height})"/>`,
+        );
+        return (
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}" width="297mm" height="420mm">` +
+          `<rect width="${CANVAS_WIDTH}" height="${CANVAS_HEIGHT}" fill="#fff"/>` +
+          `${elements.join("")}</svg>`
+        );
+      }
+
+      async function loadSvgImage(svgText) {
+        const image = new Image();
+        image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
+        await image.decode();
+        return image;
+      }
+
+      // The image is drawn at one height; the width follows the A3 ratio.
+      async function renderCanvas(svgText, height) {
+        const image = await loadSvgImage(svgText);
+        const canvas = document.createElement("canvas");
+        canvas.height = height;
+        canvas.width = Math.round((height * CANVAS_WIDTH) / CANVAS_HEIGHT);
+        canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+        return canvas;
+      }
+
+      async function renderPngBase64(svgText) {
+        const canvas = await renderCanvas(svgText, CRITIC_IMAGE_HEIGHT);
+        return canvas.toDataURL("image/png").split(",")[1];
+      }
+
+      // ---------- Models ----------
+
+      const PROVIDERS = {
+        async anthropic(config, system, text, imageBase64, onProgress) {
+          const apiKey = apiKeyInput.value.trim();
+          if (!apiKey) throw new Error("No Anthropic API key. Add it under Settings.");
+          const content = [{ type: "text", text }];
+          if (imageBase64) {
+            content.unshift({
+              type: "image",
+              source: { type: "base64", media_type: "image/png", data: imageBase64 },
+            });
+          }
+          return postModel(
+            ANTHROPIC_URL,
+            {
+              "x-api-key": apiKey,
+              "anthropic-version": "2023-06-01",
+              "anthropic-dangerous-direct-browser-access": "true",
+            },
+            {
+              model: config.model,
+              max_tokens: config.maxTokens,
+              temperature: config.temperature,
+              system,
+              messages: [{ role: "user", content }],
+            },
+            onProgress,
+            (event) => ({
+              text: event.type === "content_block_delta" ? (event.delta.text ?? "") : "",
+              thinking: event.delta?.thinking ?? "",
+              isCutOff: event.delta?.stop_reason === "max_tokens",
+            }),
+          );
+        },
+
+        // Ollama, LM Studio, llama.cpp server.
+        // shortcut: sends no API key, add one when using a hosted OpenAI-compatible API.
+        async openaiCompatible(config, system, text, imageBase64, onProgress) {
+          const content = [{ type: "text", text }];
+          if (imageBase64) {
+            content.unshift({
+              type: "image_url",
+              image_url: { url: `data:image/png;base64,${imageBase64}` },
+            });
+          }
+          return postModel(
+            `${config.baseUrl.replace(/\/$/, "")}/chat/completions`,
+            {},
+            {
+              model: config.model,
+              max_tokens: config.maxTokens,
+              temperature: config.temperature,
+              ...(config.reasoningEffort && { reasoning_effort: config.reasoningEffort }),
+              messages: [
+                { role: "system", content: system },
+                { role: "user", content },
+              ],
+            },
+            onProgress,
+            (event) => {
+              const delta = event.choices?.[0]?.delta ?? {};
+              return {
+                text: delta.content ?? "",
+                // Ollama and others name the hidden thinking differently.
+                thinking: delta.reasoning ?? delta.reasoning_content ?? "",
+                isCutOff: event.choices?.[0]?.finish_reason === "length",
+              };
+            },
+          );
+        },
+      };
+
+      // Every answer is streamed, so the status line can show progress.
+      // readEvent turns one provider event into { text, thinking, isCutOff }.
+      async function postModel(url, headers, body, onProgress, readEvent) {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...headers },
+          body: JSON.stringify({ ...body, stream: true }),
+        });
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`HTTP ${response.status} from ${url}: ${errorText.slice(0, 500)}`);
+        }
+
+        // Server-sent events: one "data: {json}" line per piece of text.
+        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = "";
+        let fullText = "";
+        let thinkingCount = 0;
+        let isCutOff = false;
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += value;
+          const lines = buffer.split("\n");
+          buffer = lines.pop();
+          for (const line of lines) {
+            const data = line.startsWith("data:") ? line.slice(5).trim() : "";
+            if (!data || data === "[DONE]") continue;
+            const piece = readEvent(JSON.parse(data));
+            fullText += piece.text;
+            thinkingCount += piece.thinking.length;
+            isCutOff ||= piece.isCutOff;
+            onProgress(fullText, thinkingCount);
+          }
+        }
+        return { text: fullText, thinkingCount, isCutOff };
+      }
+
+      // Debug aid: the status line ticks while a model works, e.g.
+      // "Maker: attempt 1 of 3… · qwen3-vl:8b-instruct · 12 s · 412 characters".
+      async function callModel(run, agentName, { text, imageBase64, onText }) {
+        await speechQueue;
+        const config = run.agentConfig[agentName];
+        const label = statusText.textContent;
+        const startedAt = Date.now();
+        let characterCount = 0;
+        let thinkingCount = 0;
+        const showProgress = () => {
+          const seconds = Math.round((Date.now() - startedAt) / 1000);
+          const thinking = thinkingCount ? ` · ${thinkingCount} characters hidden thinking` : "";
+          statusText.textContent = `${label} · ${config.model} · ${seconds} s · ${characterCount} characters${thinking}`;
+        };
+        const timer = setInterval(showProgress, 500);
+        try {
+          const answer = await PROVIDERS[config.provider](
+            config,
+            run.agentPrompts[agentName],
+            text,
+            imageBase64,
+            (partialText, partialThinkingCount) => {
+              characterCount = partialText.length;
+              thinkingCount = partialThinkingCount;
+              showProgress();
+              onText?.(partialText);
+            },
+          );
+          run.calls.push({
+            agentName,
+            model: config.model,
+            seconds: Math.round((Date.now() - startedAt) / 1000),
+            characterCount: answer.text.length,
+            thinkingCount: answer.thinkingCount,
+            isCutOff: answer.isCutOff,
+          });
+          if (answer.isCutOff) {
+            appendElement(
+              timeline,
+              "p",
+              `${agentName}: answer cut off at ${answer.text.length} characters. Raise maxTokens (${config.maxTokens}) or, with Ollama, its context length.`,
+              "warning",
+            );
+          }
+          return answer.text;
+        } finally {
+          clearInterval(timer);
+        }
+      }
+
+      // The Ideator thinks aloud before its JSON block.
+      function getThoughts(text) {
+        const end = text.search(/```|\{/);
+        return (end === -1 ? text : text.slice(0, end)).trim();
+      }
+
+      // Key thoughts are marked with "* "; the run log keeps every line.
+      function getKeyThoughts(text) {
+        const lines = getThoughts(text)
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean);
+        const keyLines = lines
+          .filter((line) => line.startsWith("* "))
+          .map((line) => line.slice(2).trim());
+        if (keyLines.length > 0) return keyLines.join("\n");
+        return (lines[0] ?? "").replace(/^[-*]\s*/, "");
+      }
+
+      function readAgentConfig() {
+        const agentConfig = JSON.parse(agentConfigInput.value);
+        for (const agentName of AGENT_NAMES) {
+          const config = agentConfig[agentName];
+          if (!config?.model || !PROVIDERS[config.provider]) {
+            throw new Error(`Agent config for "${agentName}" needs a model and a provider (${Object.keys(PROVIDERS).join(" or ")}).`);
+          }
+          if (config.provider === "openaiCompatible" && !config.baseUrl) {
+            throw new Error(`Agent config for "${agentName}" needs a baseUrl.`);
+          }
+        }
+        return agentConfig;
+      }
+
+      async function loadAgentPrompts() {
+        const agentPrompts = {};
+        for (const agentName of AGENT_NAMES) {
+          const response = await fetch(`agents/${agentName}.md`, { cache: "no-store" });
+          if (!response.ok) {
+            throw new Error(`Could not load agents/${agentName}.md. Is the page served with python3 -m http.server?`);
+          }
+          const text = await response.text();
+          agentPrompts[agentName] = text.replace(/\{\{(\w+)\}\}/g, (placeholder, name) =>
+            name in SETTINGS ? String(SETTINGS[name]) : placeholder,
+          );
+        }
+        return agentPrompts;
+      }
+
+      // ---------- The loop ----------
+
+      function buildMakerMessage(prompt, approach, previousDraft, feedback, rescueNote) {
+        const parts = [
+          `Prompt: ${prompt.en}`,
+          `Approach to realize:\n${JSON.stringify(approach, null, 2)}`,
+        ];
+        if (previousDraft) {
+          parts.push(
+            `Your previous composition (its rendered image is attached):\n${JSON.stringify({ shapes: previousDraft.shapes, title: previousDraft.title })}`,
+          );
+        }
+        if (feedback) parts.push(`Feedback:\n${feedback}`);
+        if (rescueNote) parts.push(`Ideator's note:\n${rescueNote}`);
+        parts.push(previousDraft ? "Revise your composition." : "Create your composition.");
+        return parts.join("\n\n");
+      }
+
+      // The Ideator answers with thoughts, then { approaches, chosenIndex, reason }.
+      // Closed concepts may not be chosen again; one retry, then the run stops.
+      async function ideate(run, prompt, text, heading) {
+        setStatus(`${heading}…`);
+        const section = appendElement(timeline, "section");
+        appendElement(section, "h2", heading);
+        const closedNames = run.concepts.map((concept) => normalizeName(concept.approach.name));
+        let message = text;
+        for (let tryNumber = 1; tryNumber <= 2; tryNumber += 1) {
+          const thoughtsText = appendElement(section, "p", "", "thoughts");
+          const ideatorText = await callModel(run, "ideator", {
+            text: message,
+            onText: (partialText) => {
+              thoughtsText.textContent = getKeyThoughts(partialText);
+            },
+          });
+          const parsed = extractJson(ideatorText);
+          const ideation = { heading, rawText: ideatorText, thoughts: getThoughts(ideatorText), ...parsed };
+          run.ideations.push(ideation);
+          thoughtsText.textContent = getKeyThoughts(ideatorText);
+          const approach = parsed?.approaches?.[parsed.chosenIndex];
+          if (!approach) {
+            appendElement(
+              section,
+              "p",
+              ideatorText.trim()
+                ? `Raw answer:\n${ideatorText.slice(0, 2000)}`
+                : "Empty answer. A thinking model may have spent its whole budget on hidden thinking (see run.calls). Use an instruct model, set reasoningEffort to \"none\", or raise maxTokens and Ollama's context length.",
+              "warning",
+            );
+            throw new Error("The Ideator's answer could not be read.");
+          }
+          showIdeation(section, ideation);
+          if (!closedNames.includes(normalizeName(approach.name))) {
+            speak("ideator", ideation.say);
+            return approach;
+          }
+          appendElement(section, "p", `"${approach.name}" is a closed concept.`, "warning");
+          message = `${text}\n\n"${approach.name}" is closed. Choose a concept that has not been tried.`;
+        }
+        throw new Error("The Ideator chose a closed concept twice.");
+      }
+
+      function normalizeName(name) {
+        return String(name ?? "").trim().toLowerCase();
+      }
+
+      function buildSwitchMessage(prompt, run) {
+        const closed = run.concepts
+          .map(
+            (concept) =>
+              `- ${concept.approach.name}: ${concept.attemptCount} attempts, best score ${concept.bestScore ?? "none"}. Main criticism: ${concept.lastFeedback || "none"}`,
+          )
+          .join("\n");
+        const triedNames = run.concepts.map((concept) => normalizeName(concept.approach.name));
+        const untried = run.approaches.filter(
+          (approach) => !triedNames.includes(normalizeName(approach.name)),
+        );
+        return [
+          "Task: switch",
+          `Prompt: ${prompt.en}`,
+          `Closed concepts (never choose these again):\n${closed}`,
+          untried.length > 0
+            ? `Untried approaches:\n${JSON.stringify(untried, null, 2)}`
+            : "No untried approaches are left. Propose new ones.",
+        ].join("\n\n");
+      }
+
+      // The rescue sees what the Ideator normally never sees: the render and the critique.
+      function buildRescueMessage(prompt, concept, draft, run) {
+        const triedNames = run.concepts.map((known) => normalizeName(known.approach.name));
+        const untried = run.approaches.filter(
+          (approach) => !triedNames.includes(normalizeName(approach.name)),
+        );
+        const closed = run.concepts
+          .filter((known) => known.isClosed)
+          .map(
+            (known) =>
+              `- ${known.approach.name}: ${known.attemptCount} attempts, best score ${known.bestScore ?? "none"}. Main criticism: ${known.lastFeedback || "none"}`,
+          )
+          .join("\n");
+        return [
+          "Task: rescue",
+          `Prompt: ${prompt.en}`,
+          `Current approach:\n${JSON.stringify(concept.approach, null, 2)}`,
+          `Latest attempt (its rendered image is attached): attempt ${draft.attempt}, score ${draft.critique.promptScore}, best for this concept ${concept.bestScore ?? "none"}.`,
+          `Critic's feedback:\n${draft.critique.feedback || "none"}`,
+          `Closed concepts (never choose these again):\n${closed || "none"}`,
+          untried.length > 0
+            ? `Untried approaches:\n${JSON.stringify(untried, null, 2)}`
+            : "No untried approaches are left. You may propose new ones.",
+        ].join("\n\n");
+      }
+
+      function readRescue(rawText) {
+        const parsed = extractJson(rawText);
+        return {
+          isReadable: parsed !== null,
+          mode: parsed?.mode === "switch" ? "switch" : "steer",
+          note: typeof parsed?.note === "string" ? parsed.note : "",
+          say: typeof parsed?.say === "string" ? parsed.say : "",
+          approach: parsed?.approach ?? null,
+          thoughts: getThoughts(rawText),
+          rawText,
+        };
+      }
+
+      function shouldRescue(concept) {
+        return (
+          concept.rescueCount < 2 &&
+          (concept.attemptsWithoutGain === 2 || concept.attemptsWithoutGain === 4)
+        );
+      }
+
+      async function rescueConcept(run, prompt, concept, draft, imageBase64, section) {
+        concept.rescueCount += 1;
+        setStatus(`Concept ${concept.number}, attempt ${draft.attempt}: Ideator rescue…`);
+        const thoughtsText = appendElement(section, "p", "", "thoughts");
+        const rescue = readRescue(
+          await callModel(run, "ideator", {
+            text: buildRescueMessage(prompt, concept, draft, run),
+            imageBase64,
+            onText: (partialText) => {
+              thoughtsText.textContent = getKeyThoughts(partialText);
+            },
+          }),
+        );
+        thoughtsText.textContent = getKeyThoughts(rescue.rawText);
+        rescue.conceptNumber = concept.number;
+        run.rescues.push(rescue);
+        showRescue(section, rescue);
+        speak("ideator", rescue.say);
+        return rescue;
+      }
+
+      // Two sub-scores from the Critic; the code, not the model, computes the score.
+      function computePromptScore(compositionScore, feelScore) {
+        return Number.isFinite(compositionScore) && Number.isFinite(feelScore)
+          ? Math.round((compositionScore + feelScore) / 2)
+          : NaN;
+      }
+
+      // A white shape on the white ground is invisible; an all-white page is no work.
+      function isBlankComposition(shapes) {
+        return shapes.every((shape) => shape.fill === "white");
+      }
+
+      // Highest promptScore; on a tie the earlier attempt wins.
+      function pickBestDraft(drafts) {
+        return drafts
+          .filter((draft) => Number.isFinite(draft.critique?.promptScore))
+          .reduce(
+            (best, draft) =>
+              !best || draft.critique.promptScore > best.critique.promptScore ? draft : best,
+            null,
+          );
+      }
+
+      async function runLoop(prompt) {
+        const run = {
+          startedAt: new Date().toISOString(),
+          prompt,
+          settings: SETTINGS,
+          agentConfig: readAgentConfig(),
+          agentPrompts: await loadAgentPrompts(),
+          voices: muteInput.checked
+            ? "muted"
+            : Object.fromEntries(AGENT_NAMES.map((name) => [name, voiceSelects[name].value])),
+          calls: [],
+          ideations: [],
+          rescues: [],
+          approaches: [],
+          concepts: [],
+          drafts: [],
+          final: null,
+        };
+        currentRun = run;
+
+        let approach = await ideate(run, prompt, `Prompt: ${prompt.en}`, "Ideator");
+        run.approaches.push(...run.ideations.at(-1).approaches);
+        let thresholdDraft = null;
+
+        // No attempt limit: runs until the threshold or the Stop button.
+        while (!isStopRequested && !thresholdDraft) {
+          const concept = {
+            number: run.concepts.length + 1,
+            approach,
+            ideatorSay: run.ideations.at(-1).say ?? "",
+            attemptCount: 0,
+            bestScore: null,
+            attemptsWithoutGain: 0,
+            rescueCount: 0,
+            lastFeedback: "",
+          };
+          run.concepts.push(concept);
+          const conceptSection = appendElement(timeline, "section");
+          const conceptHeading = appendElement(conceptSection, "h2");
+          const showConceptHeading = () => {
+            conceptHeading.textContent = `Concept ${concept.number} · ${approach.name} · best ${concept.bestScore ?? "–"}`;
+          };
+          showConceptHeading();
+          const draftsGrid = appendElement(conceptSection, "div", "", "drafts");
+
+          // A new concept starts fresh: no earlier drafts for the Maker.
+          let previousDraft = null;
+          let previousImageBase64 = null;
+          let feedback = null;
+          let rescueNote = null;
+          let didRescueSwitch = false;
+          while (!isStopRequested && concept.attemptsWithoutGain < STAGNATION_LIMIT) {
+            const attempt = run.drafts.length + 1;
+            concept.attemptCount += 1;
+            setStatus(`Concept ${concept.number}, attempt ${attempt}: Maker…`);
+            const makerText = await callModel(run, "maker", {
+              text: buildMakerMessage(prompt, approach, previousDraft, feedback, rescueNote),
+              imageBase64: previousImageBase64,
+            });
+            rescueNote = null;
+            const parsed = extractJson(makerText);
+            const draft = {
+              attempt,
+              conceptNumber: concept.number,
+              isReadable: parsed !== null,
+              rawText: makerText,
+            };
+            run.drafts.push(draft);
+            if (!draft.isReadable) {
+              concept.attemptsWithoutGain += 1;
+              feedback = "Your previous answer could not be read as JSON. Answer with the JSON object only.";
+              showDraft(draftsGrid, draft);
+              continue;
+            }
+
+            Object.assign(draft, readComposition(parsed));
+            draft.say = typeof parsed.say === "string" ? parsed.say : "";
+            draft.svg = renderSvg(draft.shapes);
+            if (isBlankComposition(draft.shapes)) {
+              concept.attemptsWithoutGain += 1;
+              draft.isEmpty = true;
+              feedback =
+                "Nothing was visible: a white shape disappears on the white ground, and only circle, square and triangle exist. Build with black shapes first.";
+              showDraft(draftsGrid, draft);
+              continue;
+            }
+            const imageBase64 = await renderPngBase64(draft.svg);
+            speak("maker", draft.say);
+
+            setStatus(`Concept ${concept.number}, attempt ${attempt}: Critic…`);
+            const critiqueText = await callModel(run, "critic", {
+              text: `Prompt: ${prompt.en}`,
+              imageBase64,
+            });
+            const critique = extractJson(critiqueText);
+            const compositionScore = Number(critique?.compositionScore);
+            const feelScore = Number(critique?.feelScore);
+            draft.critique = {
+              rawText: critiqueText,
+              analysis: critique?.analysis ?? "",
+              compositionScore,
+              compositionReason: critique?.compositionReason ?? "",
+              feelScore,
+              feelReason: critique?.feelReason ?? "",
+              feedback: critique?.feedback ?? "",
+              say: typeof critique?.say === "string" ? critique.say : "",
+              promptScore: computePromptScore(compositionScore, feelScore),
+              promptScoreSource: "computed: mean of compositionScore and feelScore",
+            };
+            showDraft(draftsGrid, draft);
+            speak("critic", draft.critique.say);
+
+            const { promptScore } = draft.critique;
+            if (Number.isFinite(promptScore) && promptScore > (concept.bestScore ?? -Infinity)) {
+              concept.bestScore = promptScore;
+              concept.attemptsWithoutGain = 0;
+            } else {
+              concept.attemptsWithoutGain += 1;
+            }
+            showConceptHeading();
+            if (promptScore >= SCORE_THRESHOLD) {
+              thresholdDraft = draft;
+              break;
+            }
+            concept.lastFeedback = draft.critique.feedback;
+            feedback = [
+              draft.critique.feedback || "The critique could not be read.",
+              ...draft.warnings.map((warning) => `Rule warning: ${warning}`),
+            ].join("\n");
+            if (shouldRescue(concept) && !isStopRequested) {
+              const rescue = await rescueConcept(
+                run,
+                prompt,
+                concept,
+                draft,
+                imageBase64,
+                conceptSection,
+              );
+              if (rescue.mode === "switch" && rescue.approach) {
+                const isKnownName = run.concepts.some(
+                  (known) =>
+                    normalizeName(known.approach.name) ===
+                    normalizeName(rescue.approach.name),
+                );
+                if (!isKnownName) {
+                  concept.isClosed = true;
+                  approach = rescue.approach;
+                  didRescueSwitch = true;
+                  break;
+                }
+                appendElement(
+                  conceptSection,
+                  "p",
+                  `"${rescue.approach.name}" is already tried; steering instead.`,
+                  "warning",
+                );
+              }
+              rescueNote = rescue.note;
+            }
+            previousDraft = draft;
+            previousImageBase64 = imageBase64;
+          }
+          // On a rescue switch the heading already shows the old concept's approach.
+          if (!didRescueSwitch) showConceptHeading();
+
+          if (isStopRequested || thresholdDraft) break;
+          if (!didRescueSwitch) {
+            concept.isClosed = true;
+            approach = await ideate(
+              run,
+              prompt,
+              buildSwitchMessage(prompt, run),
+              `Ideator · new concept after ${STAGNATION_LIMIT} attempts without a better score`,
+            );
+            const knownNames = run.approaches.map((known) => normalizeName(known.name));
+            run.approaches.push(
+              ...run.ideations
+                .at(-1)
+                .approaches.filter(
+                  (candidate) => !knownNames.includes(normalizeName(candidate.name)),
+                ),
+            );
+          }
+        }
+
+        const finalDraft = thresholdDraft ?? pickBestDraft(run.drafts);
+        run.final = finalDraft
+          ? {
+              attempt: finalDraft.attempt,
+              conceptNumber: finalDraft.conceptNumber,
+              shapes: finalDraft.shapes,
+              title: finalDraft.title,
+              promptScore: finalDraft.critique.promptScore,
+              // Stopping by hand picks the best attempt: a best-of, said openly.
+              selection: thresholdDraft
+                ? "reached the threshold"
+                : `stopped by hand: best of ${run.drafts.length} attempts`,
+            }
+          : null;
+        run.finishedAt = new Date().toISOString();
+        showFinal(run);
+        await speechQueue;
+      }
+
+      // ---------- Voices ----------
+
+      // Lines are queued; callModel waits for the queue, so speech sets the pace.
+      function speak(agentName, text) {
+        if (!text?.trim() || muteInput.checked || !("speechSynthesis" in window)) {
+          return speechQueue;
+        }
+        speechQueue = speechQueue.then(() => sayAloud(agentName, text));
+        return speechQueue;
+      }
+
+      function sayAloud(agentName, text) {
+        return new Promise((resolve) => {
+          const utterance = new SpeechSynthesisUtterance(text);
+          const voice = speechSynthesis
+            .getVoices()
+            .find((candidate) => candidate.name === voiceSelects[agentName].value);
+          if (voice) {
+            utterance.voice = voice;
+            utterance.lang = voice.lang;
+          }
+          // shortcut: also resolves after a generous timeout, because some browsers never fire "end".
+          const timer = setTimeout(resolve, 3000 + text.length * 120);
+          utterance.onend = utterance.onerror = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+          speechSynthesis.speak(utterance);
+        });
+      }
+
+      function fillVoiceSelects() {
+        const voices = speechSynthesis.getVoices();
+        const englishVoices = voices.filter((voice) => voice.lang.startsWith("en"));
+        AGENT_NAMES.forEach((agentName, index) => {
+          const select = voiceSelects[agentName];
+          select.replaceChildren();
+          for (const voice of voices) {
+            appendElement(select, "option", `${voice.name} (${voice.lang})`).value = voice.name;
+          }
+          const savedName = localStorage.getItem(STORAGE_KEYS.voicePrefix + agentName);
+          const defaultVoice = englishVoices[index] ?? voices[index] ?? voices[0];
+          select.value = voices.some((voice) => voice.name === savedName)
+            ? savedName
+            : (defaultVoice?.name ?? "");
+        });
+      }
+
+      // ---------- Timeline ----------
+
+      // Model text only ever goes in via textContent.
+      function appendElement(parent, tagName, text = "", className = "") {
+        const element = document.createElement(tagName);
+        element.textContent = text;
+        if (className) element.className = className;
+        parent.append(element);
+        return element;
+      }
+
+      function showIdeation(section, ideation) {
+        (ideation.approaches ?? []).forEach((approach, index) => {
+          const isChosen = index === ideation.chosenIndex;
+          appendElement(
+            section,
+            "p",
+            `${isChosen ? "→ " : ""}${index + 1}. ${approach.name} (${approach.strategy}; ${approach.principle})\n${approach.idea}\n${approach.composition}`,
+            isChosen ? "chosen" : "",
+          );
+        });
+        appendElement(section, "p", `Why: ${ideation.reason}`);
+        if (ideation.say) appendElement(section, "p", `Ideator to Maker: “${ideation.say}”`);
+      }
+
+      function showRescue(section, rescue) {
+        if (!rescue.isReadable) {
+          appendElement(section, "p", "Ideator's rescue answer could not be read.", "warning");
+          return;
+        }
+        appendElement(section, "p", `Ideator rescue: ${rescue.mode}.`);
+        if (rescue.note) appendElement(section, "p", `Note to Maker: “${rescue.note}”`);
+        if (rescue.say) appendElement(section, "p", `Ideator to Maker: “${rescue.say}”`);
+      }
+
+      function showDraft(grid, draft) {
+        const card = appendElement(grid, "div", "", "card");
+        appendElement(card, "h3", `Attempt ${draft.attempt}`);
+        if (!draft.isReadable) {
+          appendElement(card, "p", "Unreadable answer, counted as an attempt.", "warning");
+          appendElement(card, "p", draft.rawText.slice(0, 500));
+          return;
+        }
+        card.insertAdjacentHTML("beforeend", draft.svg);
+        appendElement(card, "p", `“${draft.title}”`);
+        if (draft.isEmpty) {
+          appendElement(
+            card,
+            "p",
+            "Nothing visible, counted as an attempt: no black shape and no drawable shape.",
+            "warning",
+          );
+          draft.warnings.forEach((warning) => appendElement(card, "p", warning, "warning"));
+          return;
+        }
+        if (draft.say) appendElement(card, "p", `Maker to Critic: “${draft.say}”`);
+        const { critique } = draft;
+        appendElement(
+          card,
+          "p",
+          `Score: ${critique.promptScore} / 100 (computed)\nComposition ${critique.compositionScore}: ${critique.compositionReason}\nFeel ${critique.feelScore}: ${critique.feelReason}`,
+        );
+        draft.warnings.forEach((warning) => appendElement(card, "p", warning, "warning"));
+        if (critique.feedback) appendElement(card, "p", `Feedback: ${critique.feedback}`);
+        if (critique.say) appendElement(card, "p", `Critic to Maker: “${critique.say}”`);
+        const viewButton = appendElement(card, "button", "View");
+        viewButton.type = "button";
+        viewButton.addEventListener("click", () => openViewer(draft));
+      }
+
+      // One attempt large, with the analysis the card leaves out.
+      function openViewer(draft) {
+        viewerDraft = draft;
+        viewerHeading.textContent = `Attempt ${draft.attempt} · Concept ${draft.conceptNumber}`;
+        viewerWork.replaceChildren();
+        viewerWork.insertAdjacentHTML("beforeend", draft.svg);
+        viewerInfo.replaceChildren();
+        appendElement(viewerInfo, "p", `“${draft.title}”`);
+        const { critique } = draft;
+        appendElement(
+          viewerInfo,
+          "p",
+          `Score ${critique.promptScore} / 100 (computed)\nComposition ${critique.compositionScore}: ${critique.compositionReason}\nFeel ${critique.feelScore}: ${critique.feelReason}`,
+        );
+        appendElement(viewerInfo, "h3", "Analysis");
+        appendElement(viewerInfo, "p", critique.analysis || "None.");
+        if (critique.feedback) {
+          appendElement(viewerInfo, "h3", "Feedback");
+          appendElement(viewerInfo, "p", critique.feedback);
+        }
+        if (critique.say) appendElement(viewerInfo, "p", `Critic to Maker: “${critique.say}”`);
+        if (draft.say) appendElement(viewerInfo, "p", `Maker to Critic: “${draft.say}”`);
+        draft.warnings.forEach((warning) => appendElement(viewerInfo, "p", warning, "warning"));
+        draftDialog.showModal();
+      }
+
+      function showFinal(run) {
+        const section = appendElement(timeline, "section");
+        appendElement(section, "h2", "Final");
+        const { final } = run;
+        if (!final) {
+          appendElement(section, "p", "No final: no attempt got a readable score.", "warning");
+          return;
+        }
+        appendElement(
+          section,
+          "p",
+          `Attempt ${final.attempt} (concept ${final.conceptNumber}): “${final.title}”, score ${final.promptScore} / 100, threshold ${SCORE_THRESHOLD}.`,
+        );
+        appendElement(
+          section,
+          "p",
+          `Selection: ${final.selection}.`,
+          final.selection.startsWith("stopped") ? "warning" : "",
+        );
+      }
+
+      function setStatus(text) {
+        statusText.textContent = text;
+      }
+
+      // ---------- Timelapse ----------
+
+      // Each frame: { image (optional), lines, seconds }.
+      async function buildTimelapseFrames(run) {
+        const frames = [
+          { lines: ["PRIMITIVES", run.prompt.en, run.startedAt.slice(0, 10)], seconds: VIDEO_SECONDS.card },
+        ];
+        let conceptNumber = 0;
+        for (const draft of run.drafts) {
+          if ((draft.conceptNumber ?? 1) !== conceptNumber) {
+            conceptNumber = draft.conceptNumber ?? 1;
+            const concept = run.concepts?.[conceptNumber - 1];
+            frames.push({
+              lines: [`Concept ${conceptNumber} · ${concept?.approach?.name ?? ""}`, concept?.ideatorSay ?? ""],
+              seconds: VIDEO_SECONDS.card,
+            });
+          }
+          if (!draft.isReadable) {
+            frames.push({ lines: [`Attempt ${draft.attempt}`, "Unreadable answer."], seconds: VIDEO_SECONDS.attempt });
+            continue;
+          }
+          const score = draft.critique?.promptScore ?? draft.match?.matchScore ?? "–";
+          frames.push({
+            image: await loadSvgImage(renderSvg(draft.shapes)),
+            lines: [
+              `Attempt ${draft.attempt} · Concept ${conceptNumber} · Score ${score}`,
+              `“${draft.title}”`,
+              draft.critique?.say ?? "",
+            ],
+            seconds: VIDEO_SECONDS.attempt,
+          });
+        }
+        const { final } = run;
+        frames.push(
+          final
+            ? {
+                image: await loadSvgImage(renderSvg(final.shapes)),
+                lines: [
+                  `Final · attempt ${final.attempt} · score ${final.promptScore ?? final.matchScore}`,
+                  `“${final.title}”`,
+                  final.selection ?? "",
+                ],
+                seconds: VIDEO_SECONDS.final,
+              }
+            : { lines: ["No final."], seconds: VIDEO_SECONDS.final },
+        );
+        return frames;
+      }
+
+      function drawFrame(context, frame) {
+        const { width, height } = context.canvas;
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, width, height);
+        context.fillStyle = "#000";
+        if (frame.image) {
+          context.drawImage(frame.image, 0, 0, width, VIDEO_IMAGE_HEIGHT);
+          context.fillRect(0, VIDEO_IMAGE_HEIGHT, width, 2);
+          drawLines(context, frame.lines, VIDEO_IMAGE_HEIGHT + 48, 28);
+        } else {
+          drawLines(context, frame.lines, height / 2 - 80, 40);
+        }
+      }
+
+      function drawLines(context, lines, top, fontSize) {
+        context.font = `${fontSize}px ui-monospace, Menlo, monospace`;
+        const margin = 48;
+        let y = top;
+        for (const line of lines.filter(Boolean)) {
+          let row = "";
+          for (const word of line.split(" ")) {
+            if (context.measureText(`${row} ${word}`).width > context.canvas.width - 2 * margin && row) {
+              context.fillText(row, margin, y);
+              y += fontSize * 1.4;
+              row = word;
+            } else {
+              row = row ? `${row} ${word}` : word;
+            }
+          }
+          context.fillText(row, margin, y);
+          y += fontSize * 1.6;
+        }
+      }
+
+      // Records in real time; a hidden tab slows timers and spoils the video.
+      async function recordTimelapse(run) {
+        const mimeType = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find(
+          (type) => MediaRecorder.isTypeSupported(type),
+        );
+        if (!mimeType) throw new Error("This browser cannot record video.");
+        const frames = await buildTimelapseFrames(run);
+        const canvas = document.createElement("canvas");
+        canvas.width = VIDEO_WIDTH;
+        canvas.height = VIDEO_IMAGE_HEIGHT + VIDEO_CAPTION_HEIGHT;
+        const context = canvas.getContext("2d");
+        drawFrame(context, frames[0]);
+        const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType });
+        const chunks = [];
+        recorder.ondataavailable = (event) => chunks.push(event.data);
+        const hasStopped = new Promise((resolve) => (recorder.onstop = resolve));
+        recorder.start();
+        for (const [index, frame] of frames.entries()) {
+          setStatus(`Recording timelapse: frame ${index + 1} of ${frames.length}. Keep this tab visible.`);
+          const endTime = performance.now() + frame.seconds * 1000;
+          while (performance.now() < endTime) {
+            drawFrame(context, frame);
+            await new Promise((resolve) => setTimeout(resolve, 1000 / 15));
+          }
+        }
+        recorder.stop();
+        await hasStopped;
+        return {
+          blob: new Blob(chunks, { type: mimeType }),
+          extension: mimeType.startsWith("video/mp4") ? "mp4" : "webm",
+        };
+      }
+
+      // Run files come from disk: check the shape before trusting them.
+      async function readRunFile(file) {
+        const run = JSON.parse(await file.text());
+        if (!run?.prompt?.en || !Array.isArray(run.drafts) || typeof run.startedAt !== "string") {
+          throw new Error("This file is not a PRIMITIVES run.");
+        }
+        // Older runs use "size"; reading again gives every shape the current format.
+        for (const draft of run.drafts) {
+          if (draft.isReadable) draft.shapes = readComposition({ shapes: draft.shapes, title: draft.title }).shapes;
+        }
+        if (run.final) run.final.shapes = readComposition({ shapes: run.final.shapes, title: run.final.title }).shapes;
+        return run;
+      }
+
+      // ---------- Files ----------
+
+      function downloadBlob(fileName, blob) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = fileName;
+        link.click();
+      }
+
+      function downloadFile(fileName, text, type) {
+        downloadBlob(fileName, new Blob([text], { type }));
+      }
+
+      function getRunFileStem(run) {
+        return `${run.startedAt.slice(0, 19).replace(/:/g, "-")}-${run.prompt.id}`;
+      }
+
+      function getDraftFileStem(draft) {
+        return `attempt-${draft.attempt}-${getRunFileStem(currentRun)}`;
+      }
+
+      // ---------- Self-check (open with #selfcheck) ----------
+
+      function runSelfCheck() {
+        const check = (isTrue, message) => {
+          if (!isTrue) throw new Error(`Self-check failed: ${message}`);
+        };
+        check(extractJson('Here:\n```json\n{"a":1}\n```').a === 1, "fenced JSON");
+        check(extractJson('text {"a":2} text').a === 2, "JSON inside text");
+        check(extractJson("no json here") === null, "unreadable text");
+        check(getThoughts("- one\n- two\n```json\n{}\n```") === "- one\n- two", "thoughts before JSON");
+        check(getKeyThoughts("* key\n- detail\n* more") === "key\nmore", "key thoughts marked");
+        check(getKeyThoughts("- only detail\n- more") === "only detail", "first line stands in");
+        check(getKeyThoughts("* partial") === "partial", "key line while streaming");
+        check(getKeyThoughts("") === "", "no thoughts yet");
+        check(extractJson('- hmm\n```json\n{"a":3}\n```').a === 3, "JSON after thoughts");
+        const { shapes, warnings } = readComposition({
+          title: "Test",
+          shapes: [
+            { kind: "circle", x: 1485, y: 2100, size: 1000, rotation: 0 },
+            { kind: "Square", x: 100, y: 100, size: 400, rotation: 45 },
+            { kind: "line", x: 0, y: 0, size: 10 },
+            { kind: "triangle", x: 1485, y: 3000, size: 600 },
+            { kind: "circle", x: 500, y: 500, size: 200, rotation: 0 },
+          ],
+        });
+        check(shapes.length === 4, "unknown kind skipped, repeated kinds kept");
+        check(!warnings.some((w) => w.startsWith("Shape 2")), "shape over the edge is allowed");
+        check(warnings.some((w) => w.startsWith("Shape 3") && w.includes("unknown")), "unknown kind reported");
+        check(warnings.some((w) => w.startsWith("Shape 4") && w.includes("rotation")), "missing rotation reported");
+        check(shapes[2].width === 600 && shapes[2].height === 520 && shapes[2].fill === "black", "old size gives an equilateral triangle");
+        const deformed = readComposition({
+          title: "Test",
+          shapes: [
+            { kind: "square", x: 1000, y: 1000, width: 800, height: 400, skew: 30, rotation: 10, fill: "white" },
+            { kind: "square", x: 1000, y: 1000, width: -800, height: 400, rotation: 0 },
+            { kind: "circle", x: 1000, y: 1000, width: 800, height: 400, skew: 75, rotation: 0, fill: "red" },
+          ],
+        });
+        check(deformed.shapes.length === 2 && deformed.shapes[0].fill === "white", "deformed white shape kept, mirrored one skipped");
+        check(deformed.warnings.some((w) => w.startsWith("Shape 2") && w.includes("mirroring")), "mirroring reported");
+        check(deformed.warnings.some((w) => w.startsWith("Shape 3") && w.includes("skew")), "skew limit reported");
+        check(deformed.warnings.some((w) => w.startsWith("Shape 3") && w.includes("fill")), "unknown fill reported");
+        check(renderSvg(deformed.shapes).includes('fill="#fff" transform="translate(1000 1000) rotate(10) skewX(30) scale(800 400)"'), "transform order");
+        check(PROMPT_POOL.length === 33, "33 prompts");
+        check(computePromptScore(80, 91) === 86 && Number.isNaN(computePromptScore(80, NaN)), "computed score");
+        const scored = (attempt, promptScore) => ({ attempt, critique: { promptScore } });
+        check(pickBestDraft([scored(1, 70), scored(2, 88), scored(3, NaN), scored(4, 88)]).attempt === 2, "best draft, earlier wins a tie");
+        check(isBlankComposition([]), "no shapes is blank");
+        check(isBlankComposition([{ fill: "white" }]), "all white is blank");
+        check(!isBlankComposition([{ fill: "white" }, { fill: "black" }]), "a black shape is not blank");
+        check(shouldRescue({ attemptsWithoutGain: 2, rescueCount: 0 }), "rescue at 2");
+        check(!shouldRescue({ attemptsWithoutGain: 3, rescueCount: 0 }), "no rescue at 3");
+        check(shouldRescue({ attemptsWithoutGain: 4, rescueCount: 1 }), "last resort at 4");
+        check(!shouldRescue({ attemptsWithoutGain: 4, rescueCount: 2 }), "two rescues at most");
+        const rescue = readRescue(
+          '- one\n```json\n{"mode":"switch","note":"n","say":"s","approach":{"name":"x"}}\n```',
+        );
+        check(rescue.mode === "switch" && rescue.approach.name === "x", "rescue parsed");
+        check(rescue.thoughts === "- one", "rescue thoughts");
+        const unreadableRescue = readRescue("no json");
+        check(!unreadableRescue.isReadable && unreadableRescue.mode === "steer", "unreadable rescue steers");
+        return "Self-check passed.";
+      }
+
+      // ---------- Start ----------
+
+      function init() {
+        const categories = [...new Set(PROMPT_POOL.map((prompt) => prompt.category))];
+        for (const category of categories) {
+          const group = appendElement(promptSelect, "optgroup");
+          group.label = category;
+          for (const prompt of PROMPT_POOL.filter((entry) => entry.category === category)) {
+            appendElement(group, "option", prompt.en).value = prompt.id;
+          }
+        }
+
+        apiKeyInput.value = localStorage.getItem(STORAGE_KEYS.apiKey) ?? "";
+        agentConfigInput.value =
+          localStorage.getItem(STORAGE_KEYS.agentConfig) ??
+          JSON.stringify(DEFAULT_AGENT_CONFIG, null, 2);
+
+        apiKeyInput.addEventListener("change", () =>
+          localStorage.setItem(STORAGE_KEYS.apiKey, apiKeyInput.value.trim()),
+        );
+        agentConfigInput.addEventListener("change", () =>
+          localStorage.setItem(STORAGE_KEYS.agentConfig, agentConfigInput.value),
+        );
+        document.querySelector("#resetConfigButton").addEventListener("click", () => {
+          agentConfigInput.value = JSON.stringify(DEFAULT_AGENT_CONFIG, null, 2);
+          localStorage.removeItem(STORAGE_KEYS.agentConfig);
+        });
+
+        runButton.addEventListener("click", async () => {
+          const customText = customPromptInput.value.trim();
+          const prompt = customText
+            ? { category: "custom", id: "custom", en: customText, de: null }
+            : PROMPT_POOL.find((entry) => entry.id === promptSelect.value);
+          timeline.replaceChildren();
+          currentRun = null;
+          isStopRequested = false;
+          runButton.disabled = true;
+          stopButton.disabled = false;
+          downloadRunButton.disabled = true;
+          downloadFinalButton.disabled = true;
+          videoButton.disabled = true;
+          try {
+            await runLoop(prompt);
+            setStatus("Done.");
+          } catch (error) {
+            setStatus(`Stopped: ${error.message}`);
+          } finally {
+            runButton.disabled = false;
+            stopButton.disabled = true;
+            downloadRunButton.disabled = !currentRun;
+            downloadFinalButton.disabled = !currentRun?.final;
+            videoButton.disabled = !currentRun?.drafts.length;
+          }
+        });
+
+        videoButton.addEventListener("click", async () => {
+          videoButton.disabled = true;
+          runButton.disabled = true;
+          try {
+            const { blob, extension } = await recordTimelapse(currentRun);
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = `timelapse-${getRunFileStem(currentRun)}.${extension}`;
+            link.click();
+            setStatus(`Timelapse saved as .${extension}.`);
+          } catch (error) {
+            setStatus(`Timelapse failed: ${error.message}`);
+          } finally {
+            videoButton.disabled = false;
+            runButton.disabled = false;
+          }
+        });
+
+        loadRunInput.addEventListener("change", async () => {
+          const [file] = loadRunInput.files;
+          if (!file) return;
+          try {
+            currentRun = await readRunFile(file);
+            timeline.replaceChildren();
+            setStatus(`Loaded run: ${currentRun.prompt.en} · ${currentRun.drafts.length} attempts.`);
+            downloadRunButton.disabled = false;
+            downloadFinalButton.disabled = !currentRun.final;
+            videoButton.disabled = currentRun.drafts.length === 0;
+          } catch (error) {
+            setStatus(`Could not load run: ${error.message}`);
+          }
+          loadRunInput.value = "";
+        });
+
+        muteInput.addEventListener("change", () => {
+          if (muteInput.checked && "speechSynthesis" in window) speechSynthesis.cancel();
+        });
+        if ("speechSynthesis" in window) {
+          fillVoiceSelects();
+          speechSynthesis.addEventListener("voiceschanged", fillVoiceSelects);
+        }
+        for (const agentName of AGENT_NAMES) {
+          voiceSelects[agentName].addEventListener("change", () =>
+            localStorage.setItem(STORAGE_KEYS.voicePrefix + agentName, voiceSelects[agentName].value),
+          );
+        }
+
+        stopButton.addEventListener("click", () => {
+          isStopRequested = true;
+          stopButton.disabled = true;
+        });
+
+        downloadRunButton.addEventListener("click", () =>
+          downloadFile(
+            `run-${getRunFileStem(currentRun)}.json`,
+            JSON.stringify(currentRun, null, 2),
+            "application/json",
+          ),
+        );
+        downloadFinalButton.addEventListener("click", () =>
+          downloadFile(
+            `final-${getRunFileStem(currentRun)}.svg`,
+            renderSvg(currentRun.final.shapes),
+            "image/svg+xml",
+          ),
+        );
+
+        viewerCloseButton.addEventListener("click", () => draftDialog.close());
+        draftDialog.addEventListener("click", (event) => {
+          if (event.target === draftDialog) draftDialog.close();
+        });
+        saveSvgButton.addEventListener("click", () =>
+          downloadFile(`${getDraftFileStem(viewerDraft)}.svg`, viewerDraft.svg, "image/svg+xml"),
+        );
+        savePngButton.addEventListener("click", async () => {
+          const canvas = await renderCanvas(viewerDraft.svg, CANVAS_HEIGHT);
+          canvas.toBlob((blob) => downloadBlob(`${getDraftFileStem(viewerDraft)}.png`, blob));
+        });
+
+        if (location.hash === "#selfcheck") {
+          try {
+            setStatus(runSelfCheck());
+          } catch (error) {
+            setStatus(error.message);
+          }
+        }
+      }
+
+      init();
+    </script>
+  </body>
+</html>

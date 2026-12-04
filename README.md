@@ -1,0 +1,32 @@
+# PRIMITIVES · machine loop
+
+Prototype, step 1 of PRIMITIVES (TNB3, Truly New Bauhaus). Three AI agents
+answer a prompt with circles, squares and triangles on an A3 portrait canvas.
+
+- **Ideator** (divergent) thinks in short lines, finds five approaches and
+  chooses one.
+- **Maker** (convergent) turns it into a composition of black and white shapes.
+- **Critic** sees only the rendered image and the prompt, and scores it.
+
+The loop runs until the Critic gives 95 or the run is stopped by hand. The
+Ideator rescues a stuck concept, or switches it when the idea is exhausted.
+
+## Run
+
+```sh
+python3 -m http.server 8000
+```
+
+Open <http://localhost:8000>. All three agents use a local model through Ollama
+by default: `ollama pull qwen3-vl:8b-instruct`. An Anthropic API key can be
+added under Settings; it stays in this browser's `localStorage`.
+
+Self-check: <http://localhost:8000/#selfcheck>
+
+`AGENTS.md` is the full documentation: the loop, the composition format, the
+model config, the vocabulary and the decisions behind them.
+
+## Font
+
+Space Grotesk is bundled in `assets/` under the SIL Open Font License
+(`assets/OFL.txt`).

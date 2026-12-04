@@ -1,0 +1,394 @@
+# PRIMITIVES · machine loop
+
+Prototype, step 1 of PRIMITIVES (TNB3, Truly New Bauhaus). Three AI agents
+answer a prompt with black circles, squares and triangles on an A3 canvas.
+The concept lives in the TNB project doc `primitives/primitives.md` and on
+Notion (Truly New Bauhaus → Konzepte → PRIMITIVES).
+
+Read this file before changing anything here. It is for people and coding
+agents alike.
+
+## Run
+
+```sh
+cd "/Volumes/KD HTW/BK30 Hauptprojekt 01 – Truly New Bauhaus/human creativity"
+python3 -m http.server 8000
+```
+
+By default all three agents use a local model through Ollama, so start it and
+pull the model first:
+
+```sh
+ollama pull qwen3-vl:8b-instruct
+```
+
+Open <http://localhost:8000>. If you switch an agent to Claude, add the
+Anthropic API key under Settings once; it stays in this browser's
+`localStorage` and nowhere else. An agent config saved earlier in the browser
+wins over the default: use "Reset config" to get the default back.
+
+- Self-check: <http://localhost:8000/#selfcheck> shows "Self-check passed." or
+  the failing check.
+- Opening `index.html` by double-click does not work: browsers block loading
+  `agents/*.md` from `file://`.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| `index.html` | Everything that runs: markup, style, script. |
+| `agents/ideator.md` | System prompt of the Ideator. |
+| `agents/maker.md` | System prompt of the Maker. |
+| `agents/critic.md` | System prompt of the Critic. |
+| `assets/SpaceGrotesk-*.ttf` | Page font, bundled locally (SIL OFL, see `assets/OFL.txt`). |
+| `AGENTS.md` | This file. |
+
+`{{NAME}}` in an agent file is replaced with the constant of the same name
+from `SETTINGS` in `index.html`. Change numbers there, never in the agent
+files, so prompt and code cannot drift apart. Agent files are reloaded on every
+run; no page reload needed.
+
+## The loop
+
+1. **Ideator** (divergent): first thinks in short lines, key ones marked `* `
+   and streamed live into the page, the rest (`- `) only into the log; then
+   finds `APPROACH_COUNT` approaches to the prompt, chooses one itself and says
+   why. Thoughts and all approaches are logged.
+2. **Maker** (convergent): turns the chosen approach into a composition (JSON)
+   and gives it a title.
+3. **Critic**, one call: sees only the rendered PNG and the original prompt,
+   never the approach, the title or earlier attempts. It analyzes the work and
+   gives `compositionScore` and `feelScore` (0–100, each with a reason) plus
+   feedback. **The code** computes `promptScore` as their rounded mean.
+4. Below `SCORE_THRESHOLD` (95) the Maker revises the same concept, with its
+   previous composition, the rendered image, the feedback and any rule
+   warnings.
+5. **Rescue:** after two attempts in a row without a better score (and once
+   more before the concept closes), the Ideator is called with the prompt, the
+   approach, the rendered image, the Critic's feedback and the scores. It
+   either gives one note for the next revision (`steer`) or, if the idea itself
+   is exhausted, closes the concept early and hands over a fresh approach
+   (`switch`). At most two rescues per concept; a rescue never resets the
+   stagnation count. Its thoughts are shown, its `say` is voiced, the note goes
+   only to the Maker.
+6. **Stagnation:** after `STAGNATION_LIMIT` (5) attempts in a row without a new
+   best score for the concept (unreadable attempts count), the concept is
+   closed. The Ideator is called with `Task: switch`: it gets every closed
+   concept with its best score and the Critic's last feedback, plus the
+   untried approaches, thinks out loud and picks one or proposes new ones.
+   Closed concepts can never be chosen again (one retry, then the run stops).
+   The Maker starts the new concept fresh.
+7. No attempt limit: the run ends at the threshold or with **Stop after this
+   attempt**.
+8. **Final:** the attempt that reached the threshold. If stopped by hand, the
+   best attempt of the whole run (earlier one on a tie), marked in
+   `final.selection` and on the page as "best of N attempts". That is a
+   best-of; say so wherever the final is shown.
+
+The `promptScore` measures fit to the prompt as the Critic judges it, not
+creativity in general.
+
+The Ideator's thoughts are what the model writes as part of its answer, asked
+for by its prompt. They are its stated reasoning, not a view into how the model
+actually computes. Present them that way.
+
+## Composition format
+
+Vocabulary 1.3:
+
+```json
+{
+  "shapes": [
+    {
+      "kind": "square",
+      "x": 1788,
+      "y": 2275,
+      "width": 700,
+      "height": 606,
+      "skew": -30,
+      "rotation": 150,
+      "fill": "black"
+    }
+  ],
+  "title": "At most five words",
+  "say": "Critic, …"
+}
+```
+
+- Canvas: `viewBox 0 0 2970 4200`, A3 portrait, 1 unit = 0.1 mm, origin top
+  left, y down, white ground.
+- `x`, `y`: centre (triangle: centroid).
+- `width`, `height`: size before skew and rotation (circle → ellipse,
+  square → rectangle; triangle: base and height, equilateral at
+  `height = width × 0.866`). Must be positive: no mirroring.
+- `skew`: degrees, ±`MAX_SKEW` (60). `rotation`: degrees clockwise; at 0 the
+  triangle points up.
+- Order: size, then skew, then rotate, then move. `renderSvg` does this with one
+  SVG `transform` on a unit shape.
+- `fill`: `"black"` or `"white"`. White is visible only on black.
+- Array order is layer order: last on top.
+- Older runs with `size` are read as undeformed shapes.
+- Example, an isometric cube face: `width 700`, `height 606`, `skew -30`,
+  `rotation` 30 (top), 90 (left) or 150 (right). Tested on 4 Dec 2026; not given
+  to the Maker as a recipe, to keep compositions diverse.
+- Any kind, any number of times, no upper limit. In practice `maxTokens` caps
+  it; that value is saved with the run.
+- Shapes may extend beyond the canvas; the edge crops them. This is a means of
+  composition, not a rule break.
+
+**Reading is lenient.** `extractJson` finds JSON even inside a code block or
+text. `readComposition` draws what can be drawn and reports everything else as
+a warning: unknown kinds, missing `x`/`y`/`width`/`height` and negative
+sizes are skipped, a missing `rotation` becomes 0, an unknown `fill` is drawn
+black, and sizes outside `MIN_SIZE`–`MAX_SIZE`, skew beyond `MAX_SKEW` and
+non-integer values are drawn as given. Nothing is corrected silently. An
+answer counts as a failed attempt when it has no readable JSON, or when
+nothing on it would be visible: no black shape at all, since a white shape
+vanishes on the white ground. That second case skips the Critic — an empty
+page is never judged or scored.
+
+## Models
+
+Each agent has its own entry in the agent config (Settings, JSON):
+
+| Field | Meaning |
+| --- | --- |
+| `provider` | `"anthropic"` or `"openaiCompatible"` |
+| `model` | model name of that provider |
+| `temperature` | sampling temperature |
+| `maxTokens` | answer length limit |
+| `baseUrl` | only for `openaiCompatible`, e.g. `http://localhost:11434/v1` |
+| `reasoningEffort` | optional, only for `openaiCompatible`; sent as `reasoning_effort`. `"none"` turns hidden thinking off (Ollama), so it cannot use up `maxTokens` and leave an empty answer. |
+
+The config and the filled agent prompts are saved with every run.
+
+Claude instead of the local model (per agent):
+
+```json
+"critic": {
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "temperature": 0,
+  "maxTokens": 4000
+}
+```
+
+The Claude API needs a key from the Claude Console (platform.claude.com); it
+is billed separately from a claude.ai subscription.
+
+The Maker (in revisions) and the Critic receive images, so they need
+a vision model.
+
+### Local models
+
+Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
+
+```json
+"critic": {
+  "provider": "openaiCompatible",
+  "baseUrl": "http://localhost:11434/v1",
+  "model": "qwen3-vl:8b-instruct",
+  "reasoningEffort": "none",
+  "temperature": 0,
+  "maxTokens": 4000
+}
+```
+
+- **Ollama:** `ollama pull qwen3-vl:8b-instruct`, then use the config above.
+  If the browser reports a CORS error, start Ollama with
+  `OLLAMA_ORIGINS=http://localhost:8000`.
+- **Use instruct models.** Plain `qwen3-vl:8b` is the thinking variant: it
+  spends its tokens on hidden thinking and ignored `reasoningEffort: "none"` in
+  our test (4 Dec 2026), leaving an empty answer. Our Ideator thinks in short
+  lines instead.
+- **Ollama context length:** input and answer share one context window, which
+  is often only 4096 tokens. The OpenAI-compatible API cannot change it per
+  request, so `maxTokens` alone does not help. Raise it in the Ollama app
+  (Settings → context length) or start the server with
+  `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`. `ollama ps` shows the value in
+  use.
+- **LM Studio:** start its local server; the base URL is usually
+  `http://localhost:1234/v1`. Enable CORS in its server settings if needed.
+- **Unsloth:** fine-tune, export as GGUF, load the GGUF into Ollama or
+  LM Studio, then use it as above. A fine-tuned model is a setting like any
+  other: name it clearly so the run log shows it.
+
+### Voices
+
+- Every agent answers with `say`: one or two spoken sentences to the next
+  agent ("Maker, …", "Critic, …"). That `say` is the only thing an agent
+  voices; thoughts, titles and scores are never spoken.
+- The page speaks with the browser's built-in voices (Web Speech API), one per
+  agent, chosen under Settings and saved with the run (`run.voices`).
+- Speech sets the pace: `callModel` waits until everything queued has been
+  spoken. **Mute** turns voices off and the loop runs at full speed.
+- Spoken lines are for the audience only. The Critic never receives them.
+- Better voices: macOS System Settings → Accessibility → Spoken Content →
+  System Voice → Manage Voices, download a "Premium" or "Enhanced" voice.
+- To swap the engine (Kokoro, Piper, a cloud service), change `sayAloud` only.
+
+### Attempt cards and the viewer
+
+- Each attempt is a card: the image, attempt number, title, the Maker's line,
+  the three scores with their one-line reasons, feedback, the Critic's line and
+  any rule warning.
+- **View** opens one attempt in a modal: the work large on the left, on the
+  right the same scores and lines plus the Critic's `analysis`, and **Save SVG**
+  / **Save PNG** for that one attempt. `Escape`, the Close button or a click
+  outside closes it.
+- The Critic's `analysis` is therefore never in the grid; the toggle is the
+  attempt's View button.
+- Fonts are bundled in `assets/` (Space Grotesk, SIL OFL), not fetched.
+
+### Timelapse
+
+- **Make timelapse video** turns the current run into a video, rebuilt from the
+  run data, not recorded from the screen: a title card, a card per concept
+  with the Ideator's line, every attempt (0.5 s) with attempt, concept, score,
+  title and the Critic's line, then the final (3 s) with its selection.
+- 1080 × 1766 px. MP4 where the browser records it, otherwise WebM.
+- It records in real time: keep the tab visible, hidden tabs slow down timers.
+- No sound: browser voices cannot be recorded.
+- **Load run (.json)** opens a saved run, also older ones, for a video or the
+  downloads.
+
+### Debugging
+
+- The status line ticks during every call: agent, model, seconds, characters
+  received so far, and characters of hidden thinking if the model sends any.
+- Every call is logged in `run.calls`: agent, model, seconds, characters,
+  `thinkingCount`, `isCutOff`.
+- Ollama's own log: `tail -f ~/.ollama/logs/server.log`. `truncated = 1` there
+  means the context length cut the answer off.
+- An answer cut off by its token limit shows a warning on the page.
+
+## Writing code
+
+Lazy senior developer rules (Ponytail):
+
+- The smallest change that fully solves the task. Skip features nobody asked
+  for, and say in one line what you skipped.
+- Prefer, in order: nothing; what `index.html` already has; the browser
+  platform (DOM, `fetch`, SVG, canvas); then the minimum new code.
+- No dependencies, no CDN scripts, no framework, no build step, no bundler,
+  no TypeScript.
+- No abstraction, wrapper, option or config "for later".
+- Comment only the why the code cannot show, one line. A known limit gets
+  `// shortcut: <the limit>, <when to upgrade>`.
+- New non-trivial logic (a parser, a branch in the loop, geometry) gets a check
+  in `runSelfCheck()`.
+- Keep `index.html` as one file. Split only when it really hurts, e.g. above
+  ~800 lines of script or when the human drawing station is added. Then:
+  `style.css`, `shared.js`, one file per station.
+
+Never cut:
+
+- **Model text goes into the page only via `textContent`** (`appendElement`).
+  Only `renderSvg` output, built from validated numbers, may use
+  `insertAdjacentHTML`.
+- **API keys** live only in `localStorage`. Never in a file, never in a run log,
+  never in a commit.
+- **Model output is never fixed or replaced silently.** Deviations become
+  warnings; failures stay in the log.
+- **Every setting that shapes the result** (constants, agent config, agent
+  prompts) is saved with the run.
+
+## Formatting
+
+Prettier defaults, without installing Prettier:
+
+- 2 spaces, no tabs
+- double quotes; template literals only when interpolating
+- semicolons
+- trailing commas in multi-line lists and calls
+- lines up to 80 characters. Exceptions: long strings, and data rows such as
+  `PROMPT_POOL` that read better on one line.
+- `"use strict";`, `const` by default, `let` only when reassigned, never `var`
+- `async`/`await`, no `.then()` chains
+- strict equality: `===`, `!==`
+
+Markdown: one blank line between blocks, lines wrapped near 80 characters,
+tables for anything with columns.
+
+## Naming
+
+- Variables and functions: `camelCase`.
+- Constants that configure the experiment: `UPPER_SNAKE` (`CANVAS_WIDTH`,
+  `SCORE_THRESHOLD`).
+- Functions start with a verb: `renderSvg`, `readComposition`, `callModel`,
+  `showDraft`.
+- Booleans start with `is`, `has` or `can`: `isReadable`, `hasRotation`.
+- DOM elements end in their role: `runButton`, `promptSelect`,
+  `apiKeyInput`, `statusText`.
+- No abbreviations. Allowed: `x`, `y`, `id`, `url`, `svg`, `png`, `json`, and
+  `w` only inside one-line arrow functions.
+- Plurals for arrays: `shapes`, `drafts`, `warnings`.
+- Files and folders: lowercase with hyphens.
+- Use the glossary words below, in code and in docs alike.
+
+## Glossary
+
+| Use | Meaning | Avoid |
+| --- | --- | --- |
+| **prompt** | The task, e.g. "Visualize loneliness." Object with `id`, `category`, `en`, `de`. | task, brief, query |
+| **agent** | One of `ideator`, `maker`, `critic`. | bot, assistant, role |
+| **approach** | One idea of the Ideator: `name`, `strategy`, `idea`, `principle`, `composition`. | concept, idea (as object), option |
+| **ideation** | One Ideator answer: `thoughts`, `approaches`, `chosenIndex`, `reason`. A run has one per concept. | brainstorm |
+| **concept** | An approach the Maker works on: `number`, `approach`, `attemptCount`, `bestScore`, `rescueCount`, `isClosed`. | idea, direction |
+| **stagnation** | `STAGNATION_LIMIT` attempts in a row without a new best score; closes the concept. | plateau, stuck |
+| **rescue** | An Ideator answer while the Maker is stuck: thoughts, then `mode` (`steer` or `switch`), `note`, `say`, and `approach` for a switch. At most two per concept. | help, intervention |
+| **thoughts** | The Ideator's short lines before its JSON: `* ` lines are key and shown live, `- ` lines are detail for the log. | reasoning, chain of thought, log |
+| **shape** | One placed form: `kind`, `x`, `y`, `width`, `height`, `skew`, `rotation`, `fill`. | element, item, figure, object |
+| **kind** | `"circle"`, `"square"` or `"triangle"`. | type, form |
+| **inventory** | The kinds available (`KINDS`). | palette, set |
+| **composition** | The list of shapes of one draft. | artwork, piece, layout |
+| **title** | The work's name, at most `MAX_TITLE_WORDS` words, set by the Maker. | caption, name |
+| **draft** | One attempt of the Maker with everything about it: shapes, title, warnings, SVG, critique, `conceptNumber`. | version, iteration, sketch |
+| **card** | The grid block for one draft: image, scores, feedback, the agents' lines, a View button. | tile, preview |
+| **viewer** | The modal with one draft large, its `analysis`, and Save SVG / Save PNG. | lightbox, popup, modal |
+| **attempt** | The number of a draft within the run, from 1. | round, step, try |
+| **warning** | A rule deviation found while reading a composition. | error (that is for failures) |
+| **critique** | The Critic's answer: `analysis`, `compositionScore`, `feelScore`, their reasons, `feedback`, and the computed `promptScore`. | match, rating, evaluation |
+| **promptScore** | 0–100, computed by the code as the mean of `compositionScore` and `feelScore`. | score, matchScore, grade |
+| **feedback** | What the Critic tells the Maker to change. | notes, critique (that is the whole answer) |
+| **say** | An agent's spoken line to the next agent, for the audience only. | speech, message, dialogue |
+| **fill** | `"black"` or `"white"`. | colour, color |
+| **timelapse** | The video built from a run's drafts. | recording, movie |
+| **final** | The draft that counts, with `selection` saying how it was chosen. | result, best, output |
+| **run** | One pass of the loop for one prompt, saved as JSON. | session, job, experiment |
+| **author** | `"human"` or `"machine"`. Reserved for the voting station. | origin, source |
+| **vote** | One audience judgement. Reserved for the voting station. | rating |
+
+## Deviations from the concept
+
+The concept (Notion V4, 2 Dec 2026) says otherwise in eight points. These are
+decisions for the prototype, made on 4 Dec 2026:
+
+1. **A3 portrait canvas** instead of a square one.
+2. **Kinds may repeat, without an upper limit.** The concept allowed each form
+   at most once. This also makes prompts such as repetition and similarity
+   possible.
+3. **The machine revises until the Critic gives 95.** No attempt limit
+   (changed on 4 Dec 2026 from "at most two revisions, like a human"). The
+   concept gives both sides the same two revisions; the number of attempts is
+   therefore logged with every run and must be shown next to machine drafts.
+4. **Lenient reading.** Rule breaks are drawn and logged as warnings; an
+   unreadable answer and an all-white one count as a failed attempt.
+5. **Shapes may extend beyond the canvas** and are cropped by its edge. The
+   concept required every shape to stay fully inside.
+6. **The machine may change its concept.** After 5 attempts without a better
+   score the Ideator picks another approach. A human keeps one idea.
+7. **Stopping by hand picks the best attempt.** The concept rules out any
+   best-of; here it happens only when a run is stopped below the threshold,
+   and the final says so.
+8. **Vocabulary 1.3: stretch, skew and white.** The concept forbade
+   distortion and allowed black only. Now shapes may be stretched and skewed
+   (affine, no mirroring, no perspective) and filled black or white, so space
+   can be suggested in axonometry. The human drawing station gets the same
+   means.
+
+## Git
+
+One commit per prototype step, message in the imperative, e.g.
+`Add concept switch`. Never commit `.env`, keys or run files with
+personal data.
