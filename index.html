@@ -139,7 +139,7 @@
         flex: 1;
         min-height: 0;
         display: grid;
-        grid-template-columns: minmax(0, 30fr) 8px minmax(0, 40fr) 8px minmax(0, 30fr);
+        grid-template-columns: minmax(0, 25fr) 8px minmax(0, 50fr) 8px minmax(0, 25fr);
       }
       .panel {
         display: flex;
@@ -533,7 +533,7 @@
         panelShares: "primitives.panelShares",
       };
       // Interface only, not saved with a run: panel widths in parts of 100.
-      const DEFAULT_PANEL_SHARES = [30, 40, 30];
+      const DEFAULT_PANEL_SHARES = [25, 50, 25];
       const MIN_PANEL_SHARE = 15;
 
       // Filled into {{NAME}} placeholders in agents/*.md and saved with every run.

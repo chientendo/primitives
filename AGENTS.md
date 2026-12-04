@@ -252,7 +252,7 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
   says "thinking..." on the right, its dots counting up. **Speaking:** while a `say` is spoken, the line stands large at the top of
   the speaker's panel. With Mute on, only thinking is shown.
 - Drag the bar between two panels to move width between them (default
-  30/40/30, at least 15 each). The widths stay in this browser's
+  25/50/25, at least 15 each). The widths stay in this browser's
   `localStorage`; they are not saved with a run. Below 900 px the panels stack.
 - Before anything happens, each panel says in one muted line what its agent
   does.
