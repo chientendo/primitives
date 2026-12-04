@@ -40,7 +40,7 @@ wins over the default: use "Reset config" to get the default back.
 | `agents/ideator.md` | System prompt of the Ideator. |
 | `agents/maker.md` | System prompt of the Maker. |
 | `agents/critic.md` | System prompt of the Critic. |
-| `assets/SpaceGrotesk-*.ttf` | Page font on `main`, unused on this branch (SIL OFL, see `assets/OFL.txt`). |
+| `assets/SpaceGrotesk-*.ttf` | Display font, bundled locally (SIL OFL, see `assets/OFL.txt`). |
 | `AGENTS.md` | This file. |
 
 `{{NAME}}` in an agent file is replaced with the constant of the same name
@@ -240,8 +240,13 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
   attempt's View button.
 - **Invert** flips the page between light and dark. It is not saved. The work
   keeps its own colours: white paper, black shapes, in both modes.
-- The interface uses the monospace system font. The Space Grotesk files in
-  `assets/` belong to `main` and are unused on this branch.
+- Light is the printed sheet: paper, dot grid, orange rules. Inverted is the
+  same sheet on a phosphor screen: near black, cyan rules, scanlines. One
+  `filter: invert(1)` on `html`; the dialog gets its own because the top layer
+  escapes the root filter, and every `svg` is inverted back.
+- Space Grotesk carries display type (title, score, section heads); the
+  monospace system font carries data. The technical frame, corner crosses and
+  specimen numbering come from the dossier references.
 
 ### Timelapse
 

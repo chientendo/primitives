@@ -5,192 +5,460 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>PRIMITIVES · machine loop</title>
     <style>
+      /* Bundled locally: no CDN, no request off this machine. */
+      @font-face {
+        font-family: "Space Grotesk";
+        src: url("assets/SpaceGrotesk-Regular.ttf") format("truetype");
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: "Space Grotesk";
+        src: url("assets/SpaceGrotesk-Medium.ttf") format("truetype");
+        font-weight: 500;
+      }
+      @font-face {
+        font-family: "Space Grotesk";
+        src: url("assets/SpaceGrotesk-Bold.ttf") format("truetype");
+        font-weight: 700;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      /* Light is the printed sheet, inverted is the same sheet on phosphor. */
       :root {
-        font-family: ui-monospace, Menlo, monospace;
-        font-size: 14px;
-        color: #000;
-        background: #fff;
+        --paper: #e8e6e0;
+        --ink: #0b0b0b;
+        --dim: #6d6a64;
+        --line: #bfbcb4;
+        --accent: #ff4d12;
+        --mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+        --display: "Space Grotesk", var(--mono);
+        font: 13px/1.6 var(--mono);
+        color: var(--ink);
+        background-color: var(--paper);
+        background-image: radial-gradient(
+          circle,
+          rgba(0, 0, 0, 0.14) 0.7px,
+          transparent 0.9px
+        );
+        background-size: 7px 7px;
+      }
+      html.is-inverted {
+        filter: invert(1);
+        /* The same grid, plus the scanlines of a phosphor screen. */
+        background-image:
+          repeating-linear-gradient(
+            to bottom,
+            rgba(0, 0, 0, 0.04) 0 1px,
+            transparent 1px 4px
+          ),
+          radial-gradient(circle, rgba(0, 0, 0, 0.14) 0.7px, transparent 0.9px);
+        background-size: auto, 7px 7px;
+      }
+      /* A top-layer dialog escapes the root filter and needs its own. */
+      html.is-inverted dialog {
+        filter: invert(1);
+      }
+      /* The work keeps its own colours: white sheet, black shapes, always. */
+      html.is-inverted svg {
+        filter: invert(1);
       }
       body {
-        max-width: 1100px;
+        max-width: 1180px;
         margin: 0 auto;
-        padding: 24px;
+        padding: 44px 32px 80px;
+      }
+      /* The technical frame from the dossiers: hairline, corner crosses. */
+      .frame {
+        position: fixed;
+        inset: 10px;
+        border: 1px solid var(--line);
+        pointer-events: none;
+        z-index: 2;
+      }
+      .frame::before,
+      .frame::after {
+        content: "+";
+        position: absolute;
+        font: 12px/1 var(--mono);
+        color: var(--dim);
+        background: var(--paper);
+      }
+      .frame::before {
+        top: -7px;
+        left: 18%;
+      }
+      .frame::after {
+        bottom: -7px;
+        right: 18%;
+      }
+      .topbar {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 24px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--ink);
       }
       h1 {
-        font-size: 20px;
-        margin: 0 0 16px;
+        margin: 0;
+        font: 700 34px/1 var(--display);
         text-transform: uppercase;
         letter-spacing: 0.08em;
       }
-      h2 {
-        font-size: 15px;
-        margin: 0 0 8px;
+      html.is-inverted h1 {
+        text-shadow: 0 0 14px rgba(0, 0, 0, 0.45);
+      }
+      .sub {
+        margin: 8px 0 0;
+        font-size: 10px;
+        letter-spacing: 0.18em;
         text-transform: uppercase;
-        letter-spacing: 0.06em;
+        color: var(--dim);
+      }
+      .meta {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        margin: 8px 0 26px;
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      h2 {
+        margin: 0 0 10px;
+        font: 500 13px/1.4 var(--display);
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+      }
+      h3 {
+        margin: 16px 0 6px;
+        font-size: 9px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      section {
+        padding: 22px 0 26px;
+        border-top: 1px solid var(--line);
+      }
+      summary {
+        margin: 0 0 12px;
+        font-size: 10px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--dim);
+        cursor: pointer;
+      }
+      summary:hover {
+        color: var(--ink);
       }
       fieldset {
-        border: 1px solid #000;
-        margin: 0 0 16px;
-        padding: 12px;
+        min-width: 0;
+        margin: 0 0 22px;
+        padding: 16px 16px 4px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.25);
+      }
+      legend {
+        padding: 0 8px;
+        font-size: 10px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--dim);
       }
       label {
         display: block;
-        margin: 0 0 8px;
+        margin: 0 0 12px;
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--dim);
       }
       input,
       select,
       textarea,
       button {
         font: inherit;
-      }
-      /* Keep the form from pushing the page sideways on a narrow window. */
-      fieldset {
-        min-width: 0;
+        color: var(--ink);
       }
       input,
       select,
       textarea {
+        display: block;
         max-width: 100%;
-        border: 1px solid #000;
+        margin-top: 5px;
+        padding: 6px 8px;
+        border: 1px solid var(--line);
         border-radius: 0;
-        background: #fff;
+        background: transparent;
+      }
+      input[type="checkbox"],
+      input[type="file"] {
+        display: inline-block;
+        width: auto;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      textarea {
+        width: 100%;
+        height: 220px;
+        font-size: 11px;
+      }
+      :focus-visible {
+        outline: 1px solid var(--accent);
+        outline-offset: 2px;
       }
       button {
-        border: 1px solid #000;
+        padding: 6px 12px;
+        border: 1px solid var(--line);
         border-radius: 0;
-        background: #fff;
-        padding: 1px 6px;
+        background: transparent;
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
         white-space: nowrap;
         cursor: pointer;
       }
       button::before {
         content: "[ ";
+        color: var(--dim);
       }
       button::after {
         content: " ]";
+        color: var(--dim);
+      }
+      button:hover:not(:disabled) {
+        border-color: var(--ink);
+        background: var(--ink);
+        color: var(--paper);
+      }
+      button:hover:not(:disabled)::before,
+      button:hover:not(:disabled)::after {
+        color: var(--paper);
       }
       button:disabled {
-        color: #888;
+        color: var(--dim);
         cursor: default;
       }
-      textarea {
-        width: 100%;
-        height: 260px;
+      #runButton {
+        border-color: var(--accent);
+        color: var(--accent);
       }
-      section {
-        border-top: 1px solid #000;
-        padding: 12px 0;
+      #runButton:hover:not(:disabled) {
+        background: var(--accent);
+        color: var(--paper);
+      }
+      #statusText {
+        min-height: 1.6em;
+        margin: 0 0 8px;
+        font-size: 10px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      #statusText::before {
+        content: "> ";
+        color: var(--accent);
+      }
+      p {
+        margin: 0 0 10px;
+        white-space: pre-wrap;
       }
       .drafts {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-        gap: 16px;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 18px;
       }
-      .drafts svg {
+      /* One specimen per attempt: frame, number, work, score, critique. */
+      .poster {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.3);
+      }
+      .poster::after {
+        content: "+";
+        position: absolute;
+        top: 2px;
+        right: 6px;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .poster svg {
         display: block;
         width: 100%;
         height: auto;
-        border: 1px solid #000;
-      }
-      /* One frame per attempt: image, number, title, score, critique. */
-      .poster {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        border: 1px solid #000;
-        padding: 8px;
-        background: #fff;
+        border: 1px solid var(--line);
       }
       .poster h2 {
         margin: 0;
-        font-size: 13px;
-        font-weight: normal;
-      }
-      .poster p {
-        margin: 0;
+        font: 500 10px/1 var(--mono);
+        letter-spacing: 0.18em;
+        color: var(--dim);
       }
       .poster .title {
-        color: #555;
+        font: 500 14px/1.3 var(--display);
+        letter-spacing: 0.01em;
       }
-      .score {
+      .score-row {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        padding-top: 8px;
+        border-top: 1px solid var(--line);
+      }
+      .score-label {
+        font-size: 9px;
+        letter-spacing: 0.2em;
         text-transform: uppercase;
-        letter-spacing: 0.06em;
+        color: var(--dim);
+      }
+      .score-value {
+        font: 700 30px/0.9 var(--display);
+        letter-spacing: -0.02em;
+        color: var(--accent);
+      }
+      .score-max {
+        font-size: 10px;
+        color: var(--dim);
+      }
+      .score-warning {
+        margin-left: auto;
+        font-size: 10px;
+        color: #c81e0a;
+      }
+      .feedback {
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .feedback::before {
+        content: "// ";
+        color: var(--accent);
+      }
+      .poster button {
+        align-self: flex-start;
+        margin-top: auto;
       }
       .chosen {
-        font-weight: bold;
+        color: var(--accent);
       }
       .warning {
-        color: #b00000;
+        color: #c81e0a;
       }
-      h3 {
-        margin: 8px 0 4px;
-        font-size: 13px;
-        font-weight: bold;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-      }
-      p {
-        margin: 0 0 8px;
-        white-space: pre-wrap;
-      }
-      /* The filter belongs on the root, or the page background stays white.
-         A top-layer dialog is painted outside that filter, so it gets its own. */
-      html.is-inverted,
-      html.is-inverted dialog {
-        filter: invert(1);
-      }
-      /* The work keeps its own colours: invert it back inside every inverted surface. */
-      html.is-inverted svg {
-        filter: invert(1);
-      }
-      .topbar {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 16px;
-      }
-      /* The viewer only needs a size; everything else stays plain. */
       dialog {
-        width: min(1100px, 94vw);
+        width: min(1120px, 94vw);
         max-height: 92vh;
+        padding: 0;
+        border: 1px solid var(--ink);
+        background: var(--paper);
+        color: var(--ink);
+      }
+      dialog::backdrop {
+        background: rgba(10, 10, 10, 0.6);
       }
       .viewer {
         display: grid;
-        grid-template-columns: 1fr 360px;
+        grid-template-columns: 1fr 380px;
         max-height: 92vh;
       }
       .viewer-work {
-        padding: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(255, 255, 255, 0.4);
       }
       .viewer-work svg {
         display: block;
         max-width: 100%;
-        max-height: calc(92vh - 16px);
+        max-height: calc(92vh - 32px);
       }
       .viewer-panel {
+        display: flex;
+        flex-direction: column;
         overflow: auto;
-        padding: 8px;
-        border-left: 1px solid #000;
+        border-left: 1px solid var(--line);
+        scrollbar-width: thin;
       }
-      @media (max-width: 820px) {
+      .viewer-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .viewer-bar h2 {
+        margin: 0;
+        font-size: 10px;
+      }
+      .viewer-actions {
+        display: flex;
+        gap: 8px;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      #viewerInfo {
+        padding: 14px;
+      }
+      .scores {
+        padding-left: 10px;
+        border-left: 2px solid var(--accent);
+        font-size: 11px;
+      }
+      @media (max-width: 860px) {
+        body {
+          padding: 32px 18px 64px;
+        }
+        .frame {
+          inset: 6px;
+        }
+        h1 {
+          font-size: 24px;
+          letter-spacing: 0.05em;
+        }
+        .meta {
+          flex-direction: column;
+          gap: 4px;
+        }
         .viewer {
           grid-template-columns: 1fr;
+          grid-template-rows: auto minmax(0, 1fr);
         }
         .viewer-work svg {
-          max-height: 40vh;
+          max-height: 42vh;
         }
         .viewer-panel {
           border-left: 0;
-          border-top: 1px solid #000;
+          border-top: 1px solid var(--line);
+        }
+        .score-value {
+          font-size: 24px;
         }
       }
     </style>
   </head>
   <body>
+    <div class="frame" aria-hidden="true"></div>
     <div class="topbar">
-      <h1>PRIMITIVES · machine loop</h1>
+      <div>
+        <h1>Primitives</h1>
+        <p class="sub">Machine loop · three agents, one sheet</p>
+      </div>
       <button id="invertButton" type="button">Invert</button>
     </div>
+    <p class="meta">
+      <span>A3 portrait · 2970 × 4200 · 1 unit = 0.1 mm</span>
+      <span>Ideator / Maker / Critic</span>
+    </p>
 
     <details>
       <summary>Settings</summary>
@@ -211,6 +479,7 @@
     </details>
 
     <fieldset>
+      <legend>Run</legend>
       <label>Prompt <select id="promptSelect"></select></label>
       <label>
         Custom prompt (replaces the list)
@@ -1218,7 +1487,7 @@
       // The poster: image, number, title, score, critique. Everything else is in the viewer.
       function showDraft(grid, draft) {
         const poster = appendElement(grid, "div", "", "poster");
-        appendElement(poster, "h2", `Attempt ${draft.attempt}`);
+        appendElement(poster, "h2", `Attempt ${String(draft.attempt).padStart(2, "0")}`);
         if (!draft.isReadable) {
           appendElement(poster, "p", "Unreadable answer, counted as an attempt.", "warning");
           appendElement(poster, "p", draft.rawText.slice(0, 500));
@@ -1237,9 +1506,22 @@
           return;
         }
         const { critique } = draft;
-        const warningMark = draft.warnings.length ? ` · !${draft.warnings.length}` : "";
-        appendElement(poster, "p", `Score ${critique.promptScore}${warningMark}`, "score");
-        if (critique.feedback) appendElement(poster, "p", critique.feedback);
+        const scoreRow = appendElement(poster, "div", "", "score-row");
+        appendElement(scoreRow, "span", "score", "score-label");
+        appendElement(scoreRow, "strong", String(critique.promptScore), "score-value");
+        appendElement(scoreRow, "span", "/ 100", "score-max");
+        if (draft.warnings.length) {
+          const warningMark = appendElement(
+            scoreRow,
+            "span",
+            `!${draft.warnings.length}`,
+            "score-warning",
+          );
+          warningMark.title = draft.warnings.join(" ");
+        }
+        if (critique.feedback) {
+          appendElement(poster, "p", critique.feedback, "feedback");
+        }
         const viewButton = appendElement(poster, "button", "View");
         viewButton.type = "button";
         viewButton.addEventListener("click", () => openViewer(draft));
@@ -1248,7 +1530,9 @@
       // One attempt large, with the analysis the card leaves out.
       function openViewer(draft) {
         viewerDraft = draft;
-        viewerHeading.textContent = `Attempt ${draft.attempt} · Concept ${draft.conceptNumber}`;
+        viewerHeading.textContent =
+          `Attempt ${String(draft.attempt).padStart(2, "0")} · ` +
+          `Concept ${String(draft.conceptNumber).padStart(2, "0")}`;
         viewerWork.replaceChildren();
         viewerWork.insertAdjacentHTML("beforeend", draft.svg);
         viewerInfo.replaceChildren();
@@ -1258,6 +1542,7 @@
           viewerInfo,
           "p",
           `Score ${critique.promptScore} / 100 (computed)\nComposition ${critique.compositionScore}: ${critique.compositionReason}\nFeel ${critique.feelScore}: ${critique.feelReason}`,
+          "scores",
         );
         appendElement(viewerInfo, "h3", "Analysis");
         appendElement(viewerInfo, "p", critique.analysis || "None.");
