@@ -111,7 +111,7 @@ Vocabulary 1.3:
     }
   ],
   "title": "At most five words",
-  "say": "Critic, …"
+  "say": "I …"
 }
 ```
 
@@ -215,8 +215,9 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
 
 ### Voices
 
-- Every agent answers with `say`: one or two spoken sentences to the next
-  agent ("Maker, …", "Critic, …"). That `say` is the only thing an agent
+- Every agent answers with `say`: one or two spoken sentences. Ideator and
+  Critic speak to the Maker ("Maker, …"); the Maker explains what it made or
+  changed, without addressing the Critic. That `say` is the only thing an agent
   voices; thoughts, titles and scores are never spoken.
 - The page speaks with the browser's built-in voices (Web Speech API), one per
   agent, chosen under Settings and saved with the run (`run.voices`).
@@ -240,7 +241,9 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
   history below it, newest first.
   - Ideator: live key thoughts, the chosen approach, the reason and its `say`;
     the other approaches fold away. Rescues go here too.
-  - Maker: the newest poster large; after the run, the final. Below, the
+  - Maker: the newest poster large, shown as soon as it is drawn, with
+    "Waiting for the Critic." until the score arrives; after the run, the
+    final. Below, the
     posters grouped by concept, newest concept on top.
   - Critic: one compact critique per attempt: score, composition and feel
     scores with their reasons, feedback; the `analysis` folds open. A click

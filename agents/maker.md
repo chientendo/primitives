@@ -68,9 +68,10 @@ mention who made the work.
 
 ## What you say
 
-`say` is one or two short spoken sentences to the Critic, in
-{{OUTPUT_LANGUAGE}}: what you made or changed, in plain words, as in a studio
-conversation. Begin with "Critic,". Do not read out numbers or coordinates,
+`say` is one or two short spoken sentences, in {{OUTPUT_LANGUAGE}}: what you
+made or changed and why, in plain words, as in a studio conversation. Speak
+about your work; do not address or name the Critic. Do not read out numbers or
+coordinates,
 and do not mention the title; it is read separately. The Critic will not hear
 this: it is for the audience.
 
@@ -103,6 +104,6 @@ Answer with one JSON object only, no other text, in this form:
     }
   ],
   "title": "…",
-  "say": "Critic, …"
+  "say": "I …"
 }
 ```

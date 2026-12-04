@@ -8,6 +8,7 @@
       :root {
         font-family: ui-monospace, Menlo, monospace;
         font-size: 14px;
+        line-height: 1.6;
         /* One grey ramp: primary ink, secondary, muted. */
         --secondary: #555;
         --muted: #8a8a8a;
@@ -217,6 +218,7 @@
       }
       .poster svg {
         display: block;
+        margin: 0 auto;
         width: 100%;
         height: auto;
         border: 1px solid #000;
@@ -299,6 +301,36 @@
         overflow: auto;
         padding: 8px;
         border-left: 1px solid #000;
+      }
+      /* Motion: one curve, two lengths. Only colour, opacity and transform move. */
+      button,
+      .label-button,
+      .panel-header,
+      .divider {
+        transition:
+          background-color 160ms ease,
+          color 160ms ease;
+      }
+      /* A new record, poster or spoken line fades in where it appears. */
+      .panel-current > *,
+      .say-line {
+        animation: enter 240ms ease;
+      }
+      /* The scored poster replaces the waiting one in place: no second entrance. */
+      .panel-current > .is-scored {
+        animation: none;
+      }
+      @keyframes enter {
+        from {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+          animation: none !important;
+        }
       }
       /* Narrow window: the panels stack and the page scrolls as a whole. */
       @media (max-width: 900px) {
@@ -1211,6 +1243,8 @@
               continue;
             }
             const imageBase64 = await renderPngBase64(draft.svg);
+            // The work stands before the Critic looks at it.
+            const pendingPoster = showMakerDraft(draft);
             speak("maker", draft.say);
 
             setStatus(describeRun(run, `Critic: attempt ${attempt}`));
@@ -1233,7 +1267,10 @@
               promptScore: computePromptScore(compositionScore, feelScore),
               promptScoreSource: "computed: mean of compositionScore and feelScore",
             };
-            showCutOffWarning(run, makerCall, showMakerDraft(draft));
+            const poster = showDraft(panels.maker.currentArea, draft);
+            poster.classList.add("is-scored");
+            pendingPoster.replaceWith(poster);
+            showCutOffWarning(run, makerCall, poster);
             showCutOffWarning(run, run.calls.at(-1), showCritique(draft));
             speak("critic", draft.critique.say);
 
@@ -1530,6 +1567,10 @@
           draft.warnings.forEach((warning) => appendElement(poster, "p", warning, "warning"));
           return poster;
         }
+        if (!draft.critique) {
+          appendElement(poster, "p", "Waiting for the Critic.", "note");
+          return poster;
+        }
         const { critique } = draft;
         const warningMark = draft.warnings.length ? ` · !${draft.warnings.length}` : "";
         const scoreText = appendElement(poster, "p", `Score ${critique.promptScore}${warningMark}`, "score");
@@ -1566,7 +1607,7 @@
           appendElement(viewerInfo, "p", critique.feedback);
         }
         if (critique.say) appendElement(viewerInfo, "p", `Critic to Maker: “${critique.say}”`);
-        if (draft.say) appendElement(viewerInfo, "p", `Maker to Critic: “${draft.say}”`);
+        if (draft.say) appendElement(viewerInfo, "p", `Maker: “${draft.say}”`);
         draft.warnings.forEach((warning) => appendElement(viewerInfo, "p", warning, "warning"));
         draftDialog.showModal();
       }
