@@ -89,29 +89,34 @@
       .actions label {
         margin: 0;
       }
-      /* The native file control is replaced by a bracket button; the input
+      /* Native file and checkbox controls become bracket buttons; the input
          stays focusable for the keyboard. */
-      .file-button {
+      .label-button {
         border: 1px solid #000;
         padding: 2px 8px;
         white-space: nowrap;
         cursor: pointer;
       }
-      .file-button::before {
+      .label-button::before {
         content: "[ ";
       }
-      .file-button::after {
+      .label-button::after {
         content: " ]";
       }
-      .file-button input {
+      .label-button input {
         position: absolute;
         width: 1px;
         height: 1px;
         opacity: 0;
       }
-      .file-button:focus-within {
+      .label-button:has(input:focus-visible) {
         outline: 2px solid #000;
         outline-offset: 2px;
+      }
+      /* A checked toggle is filled like the primary action. */
+      .label-button:has(input:checked) {
+        background: #000;
+        color: #fff;
       }
       .note {
         margin: 0;
@@ -266,8 +271,9 @@
         <button id="stopButton" type="button" disabled>
           Stop after this attempt
         </button>
-        <label>
-          <input id="muteInput" type="checkbox" /> Mute (no voices, full speed)
+        <label class="label-button">
+          Mute (no voices, full speed)
+          <input id="muteInput" type="checkbox" />
         </label>
       </div>
       <div class="actions">
@@ -280,7 +286,7 @@
         <button id="videoButton" type="button" disabled>
           Make timelapse video
         </button>
-        <label class="file-button">
+        <label class="label-button">
           Load run (.json)
           <input id="loadRunInput" type="file" accept=".json,application/json" />
         </label>
