@@ -8,25 +8,26 @@
       :root {
         font-family: ui-monospace, Menlo, monospace;
         font-size: 14px;
+        /* One grey ramp: primary ink, secondary, muted. */
+        --secondary: #555;
+        --muted: #8a8a8a;
         color: #000;
         background: #fff;
       }
       body {
-        max-width: 1100px;
+        max-width: 1440px;
         margin: 0 auto;
         padding: 24px;
       }
       h1 {
         font-size: 20px;
+        font-weight: 500;
         margin: 0 0 16px;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
       }
       h2 {
         font-size: 15px;
+        font-weight: 500;
         margin: 0 0 8px;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
       }
       fieldset {
         border: 1px solid #000;
@@ -59,7 +60,7 @@
         border: 1px solid #000;
         border-radius: 0;
         background: #fff;
-        padding: 1px 6px;
+        padding: 2px 8px;
         white-space: nowrap;
         cursor: pointer;
       }
@@ -70,8 +71,51 @@
         content: " ]";
       }
       button:disabled {
-        color: #888;
+        color: var(--muted);
         cursor: default;
+      }
+      /* Run is the one primary action: ink filled, inverted. */
+      #runButton:not(:disabled) {
+        background: #000;
+        color: #fff;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 12px;
+      }
+      .actions label {
+        margin: 0;
+      }
+      /* The native file control is replaced by a bracket button; the input
+         stays focusable for the keyboard. */
+      .file-button {
+        border: 1px solid #000;
+        padding: 2px 8px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .file-button::before {
+        content: "[ ";
+      }
+      .file-button::after {
+        content: " ]";
+      }
+      .file-button input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+      .file-button:focus-within {
+        outline: 2px solid #000;
+        outline-offset: 2px;
+      }
+      .note {
+        margin: 0;
+        color: var(--secondary);
       }
       textarea {
         width: 100%;
@@ -96,9 +140,9 @@
       .poster {
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 8px;
         border: 1px solid #000;
-        padding: 8px;
+        padding: 12px;
         background: #fff;
         cursor: pointer;
       }
@@ -111,14 +155,16 @@
         margin: 0;
       }
       .poster .title {
-        color: #555;
+        color: var(--secondary);
       }
+      /* The score decides the run: it is the one large figure on a poster. */
       .score {
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
+        font-size: 20px;
+        font-weight: 500;
       }
       .chosen {
-        font-weight: bold;
+        border-left: 4px solid #000;
+        padding-left: 8px;
       }
       .warning {
         color: #b00000;
@@ -126,9 +172,7 @@
       h3 {
         margin: 8px 0 4px;
         font-size: 13px;
-        font-weight: bold;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
+        font-weight: 500;
       }
       p {
         margin: 0 0 8px;
@@ -217,24 +261,31 @@
         Custom prompt (replaces the list)
         <input id="customPromptInput" size="60" />
       </label>
-      <button id="runButton" type="button">Run</button>
-      <button id="stopButton" type="button" disabled>
-        Stop after this attempt
-      </button>
-      <button id="downloadRunButton" type="button" disabled>
-        Download run (.json)
-      </button>
-      <button id="downloadFinalButton" type="button" disabled>
-        Download final (.svg)
-      </button>
-      <label>
-        <input id="muteInput" type="checkbox" /> Mute (no voices, full speed)
-      </label>
-      <button id="videoButton" type="button" disabled>
-        Make timelapse video
-      </button>
-      <label>Load run (.json) <input id="loadRunInput" type="file" accept=".json,application/json" /></label>
-      <p>The agents speak to each other for the audience. The Critic never receives these lines: it judges only the image and the prompt.</p>
+      <div class="actions">
+        <button id="runButton" type="button">Run</button>
+        <button id="stopButton" type="button" disabled>
+          Stop after this attempt
+        </button>
+        <label>
+          <input id="muteInput" type="checkbox" /> Mute (no voices, full speed)
+        </label>
+      </div>
+      <div class="actions">
+        <button id="downloadRunButton" type="button" disabled>
+          Download run (.json)
+        </button>
+        <button id="downloadFinalButton" type="button" disabled>
+          Download final (.svg)
+        </button>
+        <button id="videoButton" type="button" disabled>
+          Make timelapse video
+        </button>
+        <label class="file-button">
+          Load run (.json)
+          <input id="loadRunInput" type="file" accept=".json,application/json" />
+        </label>
+      </div>
+      <p class="note">The agents speak to each other for the audience. The Critic never receives these lines: it judges only the image and the prompt.</p>
     </fieldset>
 
     <p id="statusText" role="status"></p>
