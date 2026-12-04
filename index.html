@@ -343,8 +343,14 @@
         content: "// ";
         color: var(--accent);
       }
+      .poster.clickable {
+        cursor: pointer;
+      }
+      .poster.clickable:hover {
+        border-color: var(--ink);
+      }
       .poster button {
-        align-self: flex-start;
+        align-self: flex-end;
         margin-top: auto;
       }
       .chosen {
@@ -405,6 +411,20 @@
         gap: 8px;
         padding: 12px 14px;
         border-bottom: 1px solid var(--line);
+      }
+      .viewer-actions button {
+        flex: 1;
+      }
+      /* A plain X, without the bracketed button frame language. */
+      #viewerCloseButton {
+        padding: 2px 9px;
+        font-size: 13px;
+        letter-spacing: 0;
+        line-height: 1.2;
+      }
+      #viewerCloseButton::before,
+      #viewerCloseButton::after {
+        content: none;
       }
       #viewerInfo {
         padding: 14px;
@@ -495,9 +515,7 @@
       <button id="downloadFinalButton" type="button" disabled>
         Download final (.svg)
       </button>
-      <label>
-        <input id="muteInput" type="checkbox" /> Mute (no voices, full speed)
-      </label>
+      <button id="muteButton" type="button" aria-pressed="false">Mute</button>
       <button id="videoButton" type="button" disabled>
         Make timelapse video
       </button>
@@ -514,7 +532,9 @@
         <aside class="viewer-panel">
           <div class="viewer-bar">
             <h2 id="viewerHeading"></h2>
-            <button id="viewerCloseButton" type="button">Close</button>
+            <button id="viewerCloseButton" type="button" aria-label="Close">
+              X
+            </button>
           </div>
           <div class="viewer-actions">
             <button id="saveSvgButton" type="button">
@@ -650,7 +670,8 @@
       const downloadRunButton = document.querySelector("#downloadRunButton");
       const downloadFinalButton = document.querySelector("#downloadFinalButton");
       const statusText = document.querySelector("#statusText");
-      const muteInput = document.querySelector("#muteInput");
+      const muteButton = document.querySelector("#muteButton");
+      let isMuted = false;
       const videoButton = document.querySelector("#videoButton");
       const loadRunInput = document.querySelector("#loadRunInput");
       const voiceSelects = {
@@ -1204,7 +1225,7 @@
           settings: SETTINGS,
           agentConfig: readAgentConfig(),
           agentPrompts: await loadAgentPrompts(),
-          voices: muteInput.checked
+          voices: isMuted
             ? "muted"
             : Object.fromEntries(AGENT_NAMES.map((name) => [name, voiceSelects[name].value])),
           calls: [],
@@ -1405,7 +1426,7 @@
 
       // Lines are queued; callModel waits for the queue, so speech sets the pace.
       function speak(agentName, text) {
-        if (!text?.trim() || muteInput.checked || !("speechSynthesis" in window)) {
+        if (!text?.trim() || isMuted || !("speechSynthesis" in window)) {
           return speechQueue;
         }
         speechQueue = speechQueue.then(() => sayAloud(agentName, text));
@@ -1524,7 +1545,8 @@
         }
         const viewButton = appendElement(poster, "button", "View");
         viewButton.type = "button";
-        viewButton.addEventListener("click", () => openViewer(draft));
+        poster.classList.add("clickable");
+        poster.addEventListener("click", () => openViewer(draft));
       }
 
       // One attempt large, with the analysis the card leaves out.
@@ -1885,8 +1907,11 @@
           loadRunInput.value = "";
         });
 
-        muteInput.addEventListener("change", () => {
-          if (muteInput.checked && "speechSynthesis" in window) speechSynthesis.cancel();
+        muteButton.addEventListener("click", () => {
+          isMuted = !isMuted;
+          muteButton.setAttribute("aria-pressed", String(isMuted));
+          muteButton.textContent = isMuted ? "Unmute" : "Mute";
+          if (isMuted && "speechSynthesis" in window) speechSynthesis.cancel();
         });
         if ("speechSynthesis" in window) {
           fillVoiceSelects();
