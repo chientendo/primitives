@@ -241,15 +241,15 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
   history below it, newest first.
   - Ideator: live key thoughts, the chosen approach, the reason and its `say`;
     the other approaches fold away. Rescues go here too.
-  - Maker: the newest poster large, shown as soon as it is drawn, with
-    "Waiting for the Critic." until the score arrives; after the run, the
-    final. Below, the
+  - Maker: the newest work large, only the image and its title, shown as soon
+    as it is drawn (the score is in the Critic panel); after the run, the
+    final. In the history below it is a full poster. Below, the
     posters grouped by concept, newest concept on top.
   - Critic: one compact critique per attempt: score, composition and feel
     scores with their reasons, feedback; the `analysis` folds open. A click
     elsewhere on it opens the viewer.
-- **Thinking:** while a model call runs, that panel's header turns black.
-  **Speaking:** while a `say` is spoken, the line stands large at the top of
+- **Thinking:** while a model call runs, that panel's header turns black and
+  says "thinking..." on the right, its dots counting up. **Speaking:** while a `say` is spoken, the line stands large at the top of
   the speaker's panel. With Mute on, only thinking is shown.
 - Drag the bar between two panels to move width between them (default
   30/40/30, at least 15 each). The widths stay in this browser's

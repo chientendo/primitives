@@ -149,6 +149,8 @@
         background: #fff;
       }
       .panel-header {
+        display: flex;
+        justify-content: space-between;
         margin: 0;
         padding: 8px 12px;
         border-bottom: 1px solid #000;
@@ -157,6 +159,26 @@
       .panel.is-thinking .panel-header {
         background: #000;
         color: #fff;
+      }
+      /* The dots count up while the call runs; a fixed width keeps the word still. */
+      .panel.is-thinking .panel-header::after {
+        content: "thinking...";
+        min-width: 11ch;
+        animation: thinking-dots 2.4s steps(1, end) infinite;
+      }
+      @keyframes thinking-dots {
+        0% {
+          content: "thinking";
+        }
+        25% {
+          content: "thinking.";
+        }
+        50% {
+          content: "thinking..";
+        }
+        75% {
+          content: "thinking...";
+        }
       }
       /* Speaking: the line the voice is saying right now. */
       .say-line {
@@ -206,6 +228,20 @@
       /* The newest poster stands large, but never taller than the window allows. */
       .panel-current .poster svg {
         width: min(100%, calc(60vh * 2970 / 4200));
+      }
+      /* Newest work: no card, only the image and its title; the Critic panel has
+         the score. In the history the same element is a full poster again. */
+      .panel-current .poster {
+        border: 0;
+        padding: 0;
+        background: none;
+      }
+      .panel-current .poster > :not(svg, .title, .warning) {
+        display: none;
+      }
+      .panel-current .poster .title {
+        color: #000;
+        text-align: center;
       }
       textarea {
         width: 100%;
