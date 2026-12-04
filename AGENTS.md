@@ -238,12 +238,13 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
   the Close button or a click outside closes it.
 - The Critic's `analysis` is therefore never on a poster; the toggle is the
   attempt's View button.
-- **Invert** flips the page between light and dark. It is not saved. The work
+- **Invert** flips the page between dark and light. It is not saved. The work
   keeps its own colours: white paper, black shapes, in both modes.
-- Light is the printed sheet: paper, dot grid, orange rules. Inverted is the
-  same sheet on a phosphor screen: near black, cyan rules, scanlines. One
-  `filter: invert(1)` on `html`; the dialog gets its own because the top layer
-  escapes the root filter, and every `svg` is inverted back.
+- The page opens dark: the sheet on a phosphor screen, near black with cyan
+  rules and scanlines. Inverted is the printed sheet, paper with orange rules
+  and a dot grid. One `filter: invert(1)` on `html`, set by
+  `class="is-inverted"`; the dialog gets its own because the top layer escapes
+  the root filter, and every `svg` is inverted back.
 - Space Grotesk carries display type (title, score, section heads); the
   monospace system font carries data. The technical frame, corner crosses and
   specimen numbering come from the dossier references.

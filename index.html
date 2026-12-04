@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="is-inverted">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -264,6 +264,9 @@
       #statusText::before {
         content: "> ";
         color: var(--accent);
+      }
+      #statusText:empty::before {
+        content: none;
       }
       p {
         margin: 0 0 10px;
