@@ -231,11 +231,11 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
 
 - Each attempt is a poster: the image, attempt number, title, `promptScore` and
   the Critic's `feedback`. Nothing else. A rule warning adds `· !n` to the
-  score.
-- **View** opens one attempt in a modal: the work large on the left, on the
-  right the three scores with their reasons, the agents' lines, the Critic's
-  `analysis` and **Save SVG** / **Save PNG** for that one attempt. `Escape`,
-  the Close button or a click outside closes it.
+  score; hovering it lists the warnings.
+- **View**, or a click anywhere on the poster, opens one attempt in a modal:
+  the work large on the left, on the right the three scores with their reasons,
+  the agents' lines, the Critic's `analysis` and **Save SVG** / **Save PNG** for
+  that one attempt. `Escape`, the X button or a click outside closes it.
 - The Critic's `analysis` is therefore never on a poster; the toggle is the
   attempt's View button.
 - **Invert** flips the page between light and dark. It is not saved. The work
