@@ -227,6 +227,33 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
   System Voice → Manage Voices, download a "Premium" or "Enhanced" voice.
 - To swap the engine (Kokoro, Piper, a cloud service), change `sayAloud` only.
 
+### Panels
+
+- On top, the **control bar**: prompt, Run, Stop, Mute, downloads, Load run,
+  timelapse, Invert, and Settings as a fold-out.
+- Below it, the **run strip**: prompt, concept, its best score, attempts
+  without gain (`2/5`), the agent at work, and while a call runs its model,
+  seconds and characters. When the run ends it shows the final and how it was
+  chosen.
+- Then one **panel** per agent: Ideator | Maker | Critic. Each fills the
+  window height and scrolls on its own. Its newest record stands on top, the
+  history below it, newest first.
+  - Ideator: live key thoughts, the chosen approach, the reason and its `say`;
+    the other approaches fold away. Rescues go here too.
+  - Maker: the newest poster large; after the run, the final. Below, the
+    posters grouped by concept, newest concept on top.
+  - Critic: one compact critique per attempt: score, composition and feel
+    scores with their reasons, feedback; the `analysis` folds open. A click
+    elsewhere on it opens the viewer.
+- **Thinking:** while a model call runs, that panel's header turns black.
+  **Speaking:** while a `say` is spoken, the line stands large at the top of
+  the speaker's panel. With Mute on, only thinking is shown.
+- Drag the bar between two panels to move width between them (default
+  30/40/30, at least 15 each). The widths stay in this browser's
+  `localStorage`; they are not saved with a run. Below 900 px the panels stack.
+- Before anything happens, each panel says in one muted line what its agent
+  does.
+
 ### Attempt posters and the viewer
 
 - Each attempt is a poster: the image, attempt number, title, `promptScore` and
@@ -236,8 +263,8 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
   the work large on the left, on the right the three scores with their reasons,
   the agents' lines, the Critic's `analysis` and **Save SVG** / **Save PNG** for
   that one attempt. `Escape`, the X button or a click outside closes it.
-- The Critic's `analysis` is therefore never on a poster; the toggle is the
-  attempt's View button.
+- The Critic's `analysis` is therefore never on a poster; it is in the viewer
+  and folded in the Critic panel.
 - **Invert** flips the page between light and dark. It is not saved. The work
   keeps its own colours: white paper, black shapes, in both modes.
 - The interface uses the monospace system font. The Space Grotesk files in
@@ -252,12 +279,14 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
 - 1080 × 1766 px. MP4 where the browser records it, otherwise WebM.
 - It records in real time: keep the tab visible, hidden tabs slow down timers.
 - No sound: browser voices cannot be recorded.
-- **Load run (.json)** opens a saved run, also older ones, for a video or the
-  downloads.
+- **Load run (.json)** opens a saved run, also older ones, and fills the
+  panels as if it had just finished; then the video and downloads work on it.
+  Older runs with one model-given `matchScore` get a `critique` whose
+  `promptScoreSource` says so; they have no composition and feel scores.
 
 ### Debugging
 
-- The status line ticks during every call: agent, model, seconds, characters
+- The run strip ticks during every call: agent, model, seconds, characters
   received so far, and characters of hidden thinking if the model sends any.
 - Every call is logged in `run.calls`: agent, model, seconds, characters,
   `thinkingCount`, `isCutOff`.
@@ -347,6 +376,9 @@ tables for anything with columns.
 | **composition** | The list of shapes of one draft. | artwork, piece, layout |
 | **title** | The work's name, at most `MAX_TITLE_WORDS` words, set by the Maker. | caption, name |
 | **draft** | One attempt of the Maker with everything about it: shapes, title, warnings, SVG, critique, `conceptNumber`. | version, iteration, sketch |
+| **control bar** | The row of controls at the top of the page. | toolbar, menu |
+| **run strip** | The full-width line under the control bar: where the run stands and which agent works. | status bar, header |
+| **panel** | One agent's column: newest record on top, history below. | window, pane, column |
 | **poster** | The grid block for one draft: image, attempt number, title, score, feedback and a View button. | card, tile, preview |
 | **viewer** | The modal with one draft large, its `analysis`, and Save SVG / Save PNG. | lightbox, popup, modal |
 | **attempt** | The number of a draft within the run, from 1. | round, step, try |
