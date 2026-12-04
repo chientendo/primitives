@@ -40,7 +40,7 @@ wins over the default: use "Reset config" to get the default back.
 | `agents/ideator.md` | System prompt of the Ideator. |
 | `agents/maker.md` | System prompt of the Maker. |
 | `agents/critic.md` | System prompt of the Critic. |
-| `assets/SpaceGrotesk-*.ttf` | Page font, bundled locally (SIL OFL, see `assets/OFL.txt`). |
+| `assets/SpaceGrotesk-*.ttf` | Page font on `main`, unused on this branch (SIL OFL, see `assets/OFL.txt`). |
 | `AGENTS.md` | This file. |
 
 `{{NAME}}` in an agent file is replaced with the constant of the same name
@@ -227,18 +227,21 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
   System Voice → Manage Voices, download a "Premium" or "Enhanced" voice.
 - To swap the engine (Kokoro, Piper, a cloud service), change `sayAloud` only.
 
-### Attempt cards and the viewer
+### Attempt posters and the viewer
 
-- Each attempt is a card: the image, attempt number, title, the Maker's line,
-  the three scores with their one-line reasons, feedback, the Critic's line and
-  any rule warning.
+- Each attempt is a poster: the image, attempt number, title, `promptScore` and
+  the Critic's `feedback`. Nothing else. A rule warning adds `· !n` to the
+  score.
 - **View** opens one attempt in a modal: the work large on the left, on the
-  right the same scores and lines plus the Critic's `analysis`, and **Save SVG**
-  / **Save PNG** for that one attempt. `Escape`, the Close button or a click
-  outside closes it.
-- The Critic's `analysis` is therefore never in the grid; the toggle is the
+  right the three scores with their reasons, the agents' lines, the Critic's
+  `analysis` and **Save SVG** / **Save PNG** for that one attempt. `Escape`,
+  the Close button or a click outside closes it.
+- The Critic's `analysis` is therefore never on a poster; the toggle is the
   attempt's View button.
-- Fonts are bundled in `assets/` (Space Grotesk, SIL OFL), not fetched.
+- **Invert** flips the page between light and dark. It is not saved. The work
+  keeps its own colours: white paper, black shapes, in both modes.
+- The interface uses the monospace system font. The Space Grotesk files in
+  `assets/` belong to `main` and are unused on this branch.
 
 ### Timelapse
 
@@ -344,7 +347,7 @@ tables for anything with columns.
 | **composition** | The list of shapes of one draft. | artwork, piece, layout |
 | **title** | The work's name, at most `MAX_TITLE_WORDS` words, set by the Maker. | caption, name |
 | **draft** | One attempt of the Maker with everything about it: shapes, title, warnings, SVG, critique, `conceptNumber`. | version, iteration, sketch |
-| **card** | The grid block for one draft: image, scores, feedback, the agents' lines, a View button. | tile, preview |
+| **poster** | The grid block for one draft: image, attempt number, title, score, feedback and a View button. | card, tile, preview |
 | **viewer** | The modal with one draft large, its `analysis`, and Save SVG / Save PNG. | lightbox, popup, modal |
 | **attempt** | The number of a draft within the run, from 1. | round, step, try |
 | **warning** | A rule deviation found while reading a composition. | error (that is for failures) |

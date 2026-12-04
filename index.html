@@ -19,10 +19,14 @@
       h1 {
         font-size: 20px;
         margin: 0 0 16px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
       }
       h2 {
-        font-size: 16px;
+        font-size: 15px;
         margin: 0 0 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
       }
       fieldset {
         border: 1px solid #000;
@@ -47,6 +51,27 @@
       select,
       textarea {
         max-width: 100%;
+        border: 1px solid #000;
+        border-radius: 0;
+        background: #fff;
+      }
+      button {
+        border: 1px solid #000;
+        border-radius: 0;
+        background: #fff;
+        padding: 1px 6px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      button::before {
+        content: "[ ";
+      }
+      button::after {
+        content: " ]";
+      }
+      button:disabled {
+        color: #888;
+        cursor: default;
       }
       textarea {
         width: 100%;
@@ -67,26 +92,62 @@
         height: auto;
         border: 1px solid #000;
       }
+      /* One frame per attempt: image, number, title, score, critique. */
+      .poster {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        border: 1px solid #000;
+        padding: 8px;
+        background: #fff;
+      }
+      .poster h2 {
+        margin: 0;
+        font-size: 13px;
+        font-weight: normal;
+      }
+      .poster p {
+        margin: 0;
+      }
+      .poster .title {
+        color: #555;
+      }
+      .score {
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
       .chosen {
         font-weight: bold;
       }
       .warning {
         color: #b00000;
       }
+      h3 {
+        margin: 8px 0 4px;
+        font-size: 13px;
+        font-weight: bold;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
       p {
         margin: 0 0 8px;
         white-space: pre-wrap;
       }
-      /* The filter belongs on the root, or the page background stays white. */
-      html.is-inverted {
+      /* The filter belongs on the root, or the page background stays white.
+         A top-layer dialog is painted outside that filter, so it gets its own. */
+      html.is-inverted,
+      html.is-inverted dialog {
         filter: invert(1);
       }
-      .invert {
-        position: fixed;
-        top: 16px;
-        right: 16px;
-        background: #fff;
-        border: 1px solid #000;
+      /* The work keeps its own colours: invert it back inside every inverted surface. */
+      html.is-inverted svg {
+        filter: invert(1);
+      }
+      .topbar {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
       }
       /* The viewer only needs a size; everything else stays plain. */
       dialog {
@@ -126,8 +187,10 @@
     </style>
   </head>
   <body>
-    <h1>PRIMITIVES · machine loop</h1>
-    <button id="invertButton" type="button" class="invert">Invert</button>
+    <div class="topbar">
+      <h1>PRIMITIVES · machine loop</h1>
+      <button id="invertButton" type="button">Invert</button>
+    </div>
 
     <details>
       <summary>Settings</summary>
@@ -1152,37 +1215,32 @@
         if (rescue.say) appendElement(section, "p", `Ideator to Maker: “${rescue.say}”`);
       }
 
+      // The poster: image, number, title, score, critique. Everything else is in the viewer.
       function showDraft(grid, draft) {
-        const card = appendElement(grid, "div");
-        appendElement(card, "h2", `Attempt ${draft.attempt}`);
+        const poster = appendElement(grid, "div", "", "poster");
+        appendElement(poster, "h2", `Attempt ${draft.attempt}`);
         if (!draft.isReadable) {
-          appendElement(card, "p", "Unreadable answer, counted as an attempt.", "warning");
-          appendElement(card, "p", draft.rawText.slice(0, 500));
+          appendElement(poster, "p", "Unreadable answer, counted as an attempt.", "warning");
+          appendElement(poster, "p", draft.rawText.slice(0, 500));
           return;
         }
-        card.insertAdjacentHTML("beforeend", draft.svg);
-        appendElement(card, "p", `“${draft.title}”`);
+        poster.insertAdjacentHTML("beforeend", draft.svg);
+        if (draft.title) appendElement(poster, "p", `“${draft.title}”`, "title");
         if (draft.isEmpty) {
           appendElement(
-            card,
+            poster,
             "p",
             "Nothing visible, counted as an attempt: no black shape and no drawable shape.",
             "warning",
           );
-          draft.warnings.forEach((warning) => appendElement(card, "p", warning, "warning"));
+          draft.warnings.forEach((warning) => appendElement(poster, "p", warning, "warning"));
           return;
         }
-        if (draft.say) appendElement(card, "p", `Maker to Critic: “${draft.say}”`);
         const { critique } = draft;
-        appendElement(
-          card,
-          "p",
-          `Score: ${critique.promptScore} / 100 (computed)\nComposition ${critique.compositionScore}: ${critique.compositionReason}\nFeel ${critique.feelScore}: ${critique.feelReason}`,
-        );
-        draft.warnings.forEach((warning) => appendElement(card, "p", warning, "warning"));
-        if (critique.feedback) appendElement(card, "p", `Feedback: ${critique.feedback}`);
-        if (critique.say) appendElement(card, "p", `Critic to Maker: “${critique.say}”`);
-        const viewButton = appendElement(card, "button", "View");
+        const warningMark = draft.warnings.length ? ` · !${draft.warnings.length}` : "";
+        appendElement(poster, "p", `Score ${critique.promptScore}${warningMark}`, "score");
+        if (critique.feedback) appendElement(poster, "p", critique.feedback);
+        const viewButton = appendElement(poster, "button", "View");
         viewButton.type = "button";
         viewButton.addEventListener("click", () => openViewer(draft));
       }
