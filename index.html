@@ -12,7 +12,7 @@
         --secondary: #555;
         --muted: #8a8a8a;
         color: #000;
-        background: #fff;
+        background: #f8f8f8;
       }
       body {
         max-width: 1440px;
@@ -162,6 +162,10 @@
       .poster .title {
         color: var(--secondary);
       }
+      /* Posters in a row share one height; View sits on their bottom edge. */
+      .poster button {
+        margin-top: auto;
+      }
       /* The score decides the run: it is the one large figure on a poster. */
       .score {
         font-size: 20px;
@@ -261,18 +265,17 @@
     </details>
 
     <fieldset>
-      <label>Prompt <select id="promptSelect"></select></label>
-      <label>
-        Custom prompt (replaces the list)
-        <input id="customPromptInput" size="60" />
+      <label>Prompt 
+        <select id="promptSelect">
+        </select>
       </label>
       <div class="actions">
         <button id="runButton" type="button">Run</button>
         <button id="stopButton" type="button" disabled>
-          Stop after this attempt
+          Stop
         </button>
         <label class="label-button">
-          Mute (no voices, full speed)
+          Mute
           <input id="muteInput" type="checkbox" />
         </label>
       </div>
@@ -280,16 +283,16 @@
         <button id="downloadRunButton" type="button" disabled>
           Download run (.json)
         </button>
+         <label class="label-button">
+          Load run (.json)
+          <input id="loadRunInput" type="file" accept=".json,application/json" />
+        </label>
         <button id="downloadFinalButton" type="button" disabled>
           Download final (.svg)
         </button>
         <button id="videoButton" type="button" disabled>
           Make timelapse video
         </button>
-        <label class="label-button">
-          Load run (.json)
-          <input id="loadRunInput" type="file" accept=".json,application/json" />
-        </label>
       </div>
       <p class="note">The agents speak to each other for the audience. The Critic never receives these lines: it judges only the image and the prompt.</p>
     </fieldset>
@@ -433,7 +436,6 @@
       ].map(([category, id, en, de]) => ({ category, id, en, de }));
 
       const promptSelect = document.querySelector("#promptSelect");
-      const customPromptInput = document.querySelector("#customPromptInput");
       const apiKeyInput = document.querySelector("#apiKeyInput");
       const agentConfigInput = document.querySelector("#agentConfigInput");
       const runButton = document.querySelector("#runButton");
@@ -1602,10 +1604,9 @@
         });
 
         runButton.addEventListener("click", async () => {
-          const customText = customPromptInput.value.trim();
-          const prompt = customText
-            ? { category: "custom", id: "custom", en: customText, de: null }
-            : PROMPT_POOL.find((entry) => entry.id === promptSelect.value);
+          const prompt = PROMPT_POOL.find(
+            (entry) => entry.id === promptSelect.value,
+          );
           timeline.replaceChildren();
           currentRun = null;
           isStopRequested = false;
