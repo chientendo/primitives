@@ -18,6 +18,9 @@ cd "/Volumes/KD HTW/BK30 Hauptprojekt 01 – Truly New Bauhaus/primitive"
 python3 -m http.server 8080
 ```
 
+Or double-click `start.command` in Finder: it starts the same server and
+opens the page. Close its Terminal window to stop the server.
+
 Open <http://localhost:8080>. All three agents use a local model through Ollama
 by default: `ollama pull qwen3-vl:8b-instruct`. An Anthropic API key can be
 added under Settings; it stays in this browser's `localStorage`.

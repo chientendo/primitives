@@ -15,6 +15,9 @@ cd "/Volumes/KD HTW/BK30 Hauptprojekt 01 – Truly New Bauhaus/primitive"
 python3 -m http.server 8080
 ```
 
+Or double-click `start.command` in Finder: it starts the same server and
+opens the page. Close its Terminal window to stop the server.
+
 By default all three agents use a local model through Ollama, so start it and
 pull the model first:
 
@@ -41,6 +44,7 @@ wins over the default: use "Reset config" to get the default back.
 | `agents/maker.md` | System prompt of the Maker. |
 | `agents/critic.md` | System prompt of the Critic. |
 | `assets/SpaceGrotesk-*.ttf` | Page font on `main`, unused on this branch (SIL OFL, see `assets/OFL.txt`). |
+| `start.command` | Double-click in Finder: serves this folder on port 8080 and opens the page. |
 | `AGENTS.md` | This file. |
 
 `{{NAME}}` in an agent file is replaced with the constant of the same name
