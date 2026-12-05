@@ -14,14 +14,15 @@ Ideator rescues a stuck concept, or switches it when the idea is exhausted.
 ## Run
 
 ```sh
-python3 -m http.server 8000
+cd "/Volumes/KD HTW/BK30 Hauptprojekt 01 – Truly New Bauhaus/primitive"
+python3 -m http.server 8080
 ```
 
-Open <http://localhost:8000>. All three agents use a local model through Ollama
+Open <http://localhost:8080>. All three agents use a local model through Ollama
 by default: `ollama pull qwen3-vl:8b-instruct`. An Anthropic API key can be
 added under Settings; it stays in this browser's `localStorage`.
 
-Self-check: <http://localhost:8000/#selfcheck>
+Self-check: <http://localhost:8080/#selfcheck>
 
 `AGENTS.md` is the full documentation: the loop, the composition format, the
 model config, the vocabulary and the decisions behind them.

@@ -12,7 +12,7 @@ agents alike.
 
 ```sh
 cd "/Volumes/KD HTW/BK30 Hauptprojekt 01 – Truly New Bauhaus/primitive"
-python3 -m http.server 8000
+python3 -m http.server 8080
 ```
 
 By default all three agents use a local model through Ollama, so start it and
@@ -22,12 +22,12 @@ pull the model first:
 ollama pull qwen3-vl:8b-instruct
 ```
 
-Open <http://localhost:8000>. If you switch an agent to Claude, add the
+Open <http://localhost:8080>. If you switch an agent to Claude, add the
 Anthropic API key under Settings once; it stays in this browser's
 `localStorage` and nowhere else. An agent config saved earlier in the browser
 wins over the default: use "Reset config" to get the default back.
 
-- Self-check: <http://localhost:8000/#selfcheck> shows "Self-check passed." or
+- Self-check: <http://localhost:8080/#selfcheck> shows "Self-check passed." or
   the failing check.
 - Opening `index.html` by double-click does not work: browsers block loading
   `agents/*.md` from `file://`.
@@ -196,7 +196,7 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
 
 - **Ollama:** `ollama pull qwen3-vl:8b-instruct`, then use the config above.
   If the browser reports a CORS error, start Ollama with
-  `OLLAMA_ORIGINS=http://localhost:8000`.
+  `OLLAMA_ORIGINS=http://localhost:8080`.
 - **Use instruct models.** Plain `qwen3-vl:8b` is the thinking variant: it
   spends its tokens on hidden thinking and ignored `reasoningEffort: "none"` in
   our test (4 Dec 2026), leaving an empty answer. Our Ideator thinks in short
