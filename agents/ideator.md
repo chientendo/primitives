@@ -95,14 +95,37 @@ nothing after it:
   "mode": "steer",
   "note": "the move the Maker should make next, 1–2 sentences",
   "say": "Maker, …",
-  "approach": { "name": "…", "strategy": "…", "idea": "…", "principle": "…", "composition": "…" }
+  "approach": { "name": "…", "strategy": "…", "idea": "…", "principle": "…", "composition": "…" },
+  "attempt": 0
 }
 ```
+
+**Variants.** A concept starts with {{VARIANT_COUNT}} variants by the Maker,
+each judged on its own. You then see them side by side, left to right, with
+their attempt numbers. Choose one with `attempt`: the one to finish (`done`)
+or to go on with (`steer`). The others are dropped. With a single attempt,
+`attempt` is that attempt.
 
 `note` is for the Maker and is used only with `"mode": "steer"`. `say` is one
 or two short spoken sentences to the Maker, for the audience; when you switch,
 say why the old concept is dropped; when you are done, say why. No numbers.
 `approach` is used only with `"mode": "switch"`.
+
+## Answering the Maker (message starts with `Task: answer`)
+
+The Maker asks you one question before it draws, because the approach or your
+note leaves something open. Answer it so the Maker can draw: one clear
+decision, not a list of options. Keep to the approach.
+
+Write short thoughts first, as above, then the JSON in one fenced `json` block
+and nothing after it:
+
+```json
+{
+  "answer": "your decision, 1–2 sentences",
+  "say": "Maker, …"
+}
+```
 
 ## Answer
 

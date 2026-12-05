@@ -513,6 +513,8 @@
       // An equilateral triangle's height is its width times this.
       const EQUILATERAL_RATIO = 0.866;
       const APPROACH_COUNT = 5;
+      // A new concept starts with this many variants, judged one by one.
+      const VARIANT_COUNT = 3;
       const MAX_TITLE_WORDS = 5;
       const OUTPUT_LANGUAGE = "English";
       const CRITIC_IMAGE_HEIGHT = 1024;
@@ -541,6 +543,7 @@
         MAX_SIZE,
         MAX_SKEW,
         APPROACH_COUNT,
+        VARIANT_COUNT,
         MAX_TITLE_WORDS,
         OUTPUT_LANGUAGE,
         CRITIC_IMAGE_HEIGHT,
@@ -796,6 +799,29 @@
         return canvas.toDataURL("image/png").split(",")[1];
       }
 
+      // Variants side by side in one image, numbered, for models that take one image.
+      async function renderSheetPngBase64(drafts) {
+        const pages = await Promise.all(drafts.map((draft) => renderCanvas(draft.svg, CRITIC_IMAGE_HEIGHT)));
+        const gap = 40;
+        const labelHeight = 70;
+        const sheet = document.createElement("canvas");
+        sheet.width = pages.reduce((sum, page) => sum + page.width + gap, gap);
+        sheet.height = labelHeight + CRITIC_IMAGE_HEIGHT + gap;
+        const context = sheet.getContext("2d");
+        // Grey, so the white pages stand apart.
+        context.fillStyle = "#888";
+        context.fillRect(0, 0, sheet.width, sheet.height);
+        context.fillStyle = "#000";
+        context.font = "40px ui-monospace, Menlo, monospace";
+        let x = gap;
+        pages.forEach((page, index) => {
+          context.fillText(`Attempt ${drafts[index].attempt}`, x, 50);
+          context.drawImage(page, x, labelHeight);
+          x += page.width + gap;
+        });
+        return sheet.toDataURL("image/png").split(",")[1];
+      }
+
       // ---------- Models ----------
 
       const PROVIDERS = {
@@ -1013,7 +1039,7 @@
 
       // ---------- The loop ----------
 
-      function buildMakerMessage(prompt, approach, previousDraft, note, notices) {
+      function buildMakerMessage(prompt, approach, previousDraft, note, notices, isVariantRound) {
         const parts = [
           `Prompt: ${prompt.en}`,
           `Approach to realize:\n${JSON.stringify(approach, null, 2)}`,
@@ -1025,7 +1051,8 @@
         }
         if (notices.length > 0) parts.push(notices.join("\n"));
         if (note) parts.push(`Ideator's note:\n${note}`);
-        parts.push(previousDraft ? "Revise your composition." : "Create your composition.");
+        if (isVariantRound) parts.push(`Create ${VARIANT_COUNT} variants.`);
+        else parts.push(previousDraft ? "Revise your composition." : "Create your composition.");
         return parts.join("\n\n");
       }
 
@@ -1078,18 +1105,24 @@
       }
 
       // After every judged attempt the Ideator, who leads the concept, reads the critique.
-      function buildDecisionMessage(prompt, concept, draft, run) {
+      function describeCritique(draft) {
+        const { critique } = draft;
+        return `Attempt ${draft.attempt}, title "${draft.title}": score ${critique.promptScore} (composition ${critique.compositionScore}: ${critique.compositionReason} Feel ${critique.feelScore}: ${critique.feelReason})\nAnalysis: ${critique.analysis || "none"}\nFeedback: ${critique.feedback || "none"}`;
+      }
+
+      function buildDecisionMessage(prompt, concept, drafts, run) {
         const triedNames = run.concepts.map((known) => normalizeName(known.approach.name));
         const untried = run.approaches.filter(
           (approach) => !triedNames.includes(normalizeName(approach.name)),
         );
-        const { critique } = draft;
         return [
           "Task: decide",
           `Prompt: ${prompt.en}`,
           `Current approach:\n${JSON.stringify(concept.approach, null, 2)}`,
-          `Latest attempt (its rendered image is attached): attempt ${draft.attempt} of the run, ${concept.attemptCount} in this concept, title "${draft.title}". Best score for this concept so far: ${concept.bestScore ?? "none"}.`,
-          `Critique: score ${critique.promptScore} (composition ${critique.compositionScore}: ${critique.compositionReason} Feel ${critique.feelScore}: ${critique.feelReason})\nAnalysis: ${critique.analysis || "none"}\nFeedback: ${critique.feedback || "none"}`,
+          drafts.length > 1
+            ? `Variants (side by side in the attached image, left to right; choose one with "attempt"). ${concept.attemptCount} attempts in this concept.`
+            : `Latest attempt (its rendered image is attached). ${concept.attemptCount} attempts in this concept, best score so far ${concept.bestScore ?? "none"}.`,
+          drafts.map(describeCritique).join("\n\n"),
           `Closed concepts (never choose these again):\n${describeClosedConcepts(run)}`,
           untried.length > 0
             ? `Untried approaches:\n${JSON.stringify(untried, null, 2)}`
@@ -1106,19 +1139,23 @@
           note: typeof parsed?.note === "string" ? parsed.note : "",
           say: typeof parsed?.say === "string" ? parsed.say : "",
           approach: parsed?.approach ?? null,
+          attempt: Number(parsed?.attempt),
           thoughts: getThoughts(rawText),
           rawText,
         };
       }
 
-      async function decide(run, prompt, concept, draft, imageBase64) {
+      // judged: [{ draft, imageBase64 }], one entry or the variants of a concept's start.
+      async function decide(run, prompt, concept, judged) {
+        const drafts = judged.map(({ draft }) => draft);
+        const draft = drafts.at(-1);
         const heading = `Decision after attempt ${draft.attempt}`;
         setStatus(describeRun(run, `Ideator: ${heading}`));
         const { record, thoughtsText } = startIdeatorRecord(heading);
         const decision = readDecision(
           await callModel(run, "ideator", {
-            text: buildDecisionMessage(prompt, concept, draft, run),
-            imageBase64,
+            text: buildDecisionMessage(prompt, concept, drafts, run),
+            imageBase64: drafts.length > 1 ? await renderSheetPngBase64(drafts) : judged[0].imageBase64,
             onText: (partialText) => {
               thoughtsText.textContent = getKeyThoughts(partialText);
             },
@@ -1127,7 +1164,14 @@
         showCutOffWarning(run, run.calls.at(-1), record);
         thoughtsText.textContent = getKeyThoughts(decision.rawText);
         decision.conceptNumber = concept.number;
-        decision.attempt = draft.attempt;
+        decision.afterAttempt = draft.attempt;
+        // The chosen variant; a missing or unknown choice takes the first, said openly.
+        if (!drafts.some((known) => known.attempt === decision.attempt)) {
+          if (drafts.length > 1) {
+            decision.pickWarning = `No valid variant chosen ("attempt": ${decision.attempt}); going on with attempt ${drafts[0].attempt}.`;
+          }
+          decision.attempt = drafts.length > 1 ? drafts[0].attempt : draft.attempt;
+        }
         // A switch to a known concept cannot be followed; said openly, then steered.
         if (
           decision.mode === "switch" &&
@@ -1143,6 +1187,43 @@
         showDecision(record, decision);
         speak("ideator", decision.say);
         return decision;
+      }
+
+      // The Maker may ask once per attempt instead of drawing; the Ideator answers.
+      async function answerQuestion(run, prompt, concept, askedParsed, attempt) {
+        const heading = `Question before attempt ${attempt}`;
+        setStatus(describeRun(run, `Ideator: ${heading}`));
+        speak("maker", askedParsed.say);
+        const { record, thoughtsText } = startIdeatorRecord(heading);
+        appendElement(record, "p", `Maker asks: “${askedParsed.ask}”`);
+        const answerText = await callModel(run, "ideator", {
+          text: [
+            "Task: answer",
+            `Prompt: ${prompt.en}`,
+            `Current approach:\n${JSON.stringify(concept.approach, null, 2)}`,
+            `The Maker asks: ${askedParsed.ask}`,
+          ].join("\n\n"),
+          onText: (partialText) => {
+            thoughtsText.textContent = getKeyThoughts(partialText);
+          },
+        });
+        showCutOffWarning(run, run.calls.at(-1), record);
+        thoughtsText.textContent = getKeyThoughts(answerText);
+        const parsed = extractJson(answerText);
+        const question = {
+          attempt,
+          conceptNumber: concept.number,
+          ask: askedParsed.ask,
+          makerSay: typeof askedParsed.say === "string" ? askedParsed.say : "",
+          isReadable: typeof parsed?.answer === "string",
+          answer: typeof parsed?.answer === "string" ? parsed.answer : "",
+          say: typeof parsed?.say === "string" ? parsed.say : "",
+          rawText: answerText,
+        };
+        run.questions.push(question);
+        showQuestion(record, question);
+        speak("ideator", question.say);
+        return question;
       }
 
       // Two sub-scores from the Critic; the code, not the model, computes the score.
@@ -1204,6 +1285,7 @@
           calls: [],
           ideations: [],
           decisions: [],
+          questions: [],
           approaches: [],
           concepts: [],
           drafts: [],
@@ -1241,66 +1323,96 @@
           // Rule warnings and failed answers are about execution, so they go to the Maker.
           let notices = [];
           while (!isStopRequested) {
-            const attempt = run.drafts.length + 1;
-            concept.attemptCount += 1;
-            setStatus(describeRun(run, `Maker: attempt ${attempt}`));
-            const makerText = await callModel(run, "maker", {
-              text: buildMakerMessage(prompt, concept.approach, previousDraft, note, notices),
-              imageBase64: previousImageBase64,
-            });
+            // A concept starts with variants; the Ideator picks one to go on with.
+            const isVariantRound = !previousDraft;
+            const firstAttempt = run.drafts.length + 1;
+            setStatus(
+              describeRun(
+                run,
+                isVariantRound ? `Maker: ${VARIANT_COUNT} variants from attempt ${firstAttempt}` : `Maker: attempt ${firstAttempt}`,
+              ),
+            );
+            const message = buildMakerMessage(prompt, concept.approach, previousDraft, note, notices, isVariantRound);
+            let makerText = await callModel(run, "maker", { text: message, imageBase64: previousImageBase64 });
+            let parsed = extractJson(makerText);
+            if (typeof parsed?.ask === "string" && parsed.ask.trim()) {
+              const question = await answerQuestion(run, prompt, concept, parsed, firstAttempt);
+              makerText = await callModel(run, "maker", {
+                text: `${message}\n\nYou asked: ${question.ask}\nThe Ideator answers: ${question.answer}\n\nNo more questions now: answer with the composition.`,
+                imageBase64: previousImageBase64,
+              });
+              parsed = extractJson(makerText);
+            }
             const makerCall = run.calls.at(-1);
-            const parsed = extractJson(makerText);
-            const draft = {
-              attempt,
-              conceptNumber: concept.number,
-              isReadable: parsed !== null,
-              rawText: makerText,
-            };
-            run.drafts.push(draft);
-            if (!draft.isReadable) {
-              notices = ["Your previous answer could not be read as JSON. Answer with the JSON object only."];
-              showCutOffWarning(run, makerCall, showMakerDraft(draft));
+            const compositions = isVariantRound && Array.isArray(parsed?.variants) ? parsed.variants : [parsed];
+            const roundWarnings =
+              isVariantRound && parsed && compositions.length !== VARIANT_COUNT
+                ? [`Asked for ${VARIANT_COUNT} variants, got ${compositions.length}.`]
+                : [];
+            const judged = [];
+            let failNotices = [];
+            for (const composition of compositions) {
+              concept.attemptCount += 1;
+              const draft = {
+                attempt: run.drafts.length + 1,
+                conceptNumber: concept.number,
+                isReadable: composition !== null && typeof composition === "object",
+                rawText: makerText,
+              };
+              run.drafts.push(draft);
+              if (!draft.isReadable) {
+                failNotices = ["Your previous answer could not be read as JSON. Answer with the JSON object only."];
+                showCutOffWarning(run, makerCall, showMakerDraft(draft));
+                continue;
+              }
+
+              Object.assign(draft, readComposition(composition));
+              draft.warnings.unshift(...roundWarnings);
+              draft.say = typeof composition.say === "string" ? composition.say : "";
+              draft.svg = renderSvg(draft.shapes);
+              if (isBlankComposition(draft.shapes)) {
+                draft.isEmpty = true;
+                failNotices = [
+                  "Nothing was visible: a white shape disappears on the white ground, and only circle, square and triangle exist. Build with black shapes first.",
+                ];
+                showCutOffWarning(run, makerCall, showMakerDraft(draft));
+                continue;
+              }
+              const imageBase64 = await renderPngBase64(draft.svg);
+              // The work stands before the Critic looks at it.
+              const pendingPoster = showMakerDraft(draft);
+              speak("maker", draft.say);
+
+              await critique(run, prompt, draft, imageBase64);
+              const poster = showDraft(panels.maker.currentArea, draft);
+              poster.classList.add("is-scored");
+              pendingPoster.replaceWith(poster);
+              showCutOffWarning(run, makerCall, poster);
+              showCutOffWarning(run, run.calls.at(-1), showCritique(draft));
+              speak("critic", draft.critique.say);
+
+              const { promptScore } = draft.critique;
+              if (Number.isFinite(promptScore) && promptScore > (concept.bestScore ?? -Infinity)) {
+                concept.bestScore = promptScore;
+              }
+              concept.lastFeedback = draft.critique.feedback;
+              showConceptHeading();
+              judged.push({ draft, imageBase64 });
+              if (isStopRequested) break;
+            }
+            if (judged.length === 0) {
+              notices = failNotices;
               continue;
             }
-
-            Object.assign(draft, readComposition(parsed));
-            draft.say = typeof parsed.say === "string" ? parsed.say : "";
-            draft.svg = renderSvg(draft.shapes);
-            if (isBlankComposition(draft.shapes)) {
-              draft.isEmpty = true;
-              notices = [
-                "Nothing was visible: a white shape disappears on the white ground, and only circle, square and triangle exist. Build with black shapes first.",
-              ];
-              showCutOffWarning(run, makerCall, showMakerDraft(draft));
-              continue;
-            }
-            const imageBase64 = await renderPngBase64(draft.svg);
-            // The work stands before the Critic looks at it.
-            const pendingPoster = showMakerDraft(draft);
-            speak("maker", draft.say);
-
-            await critique(run, prompt, draft, imageBase64);
-            const poster = showDraft(panels.maker.currentArea, draft);
-            poster.classList.add("is-scored");
-            pendingPoster.replaceWith(poster);
-            showCutOffWarning(run, makerCall, poster);
-            showCutOffWarning(run, run.calls.at(-1), showCritique(draft));
-            speak("critic", draft.critique.say);
-
-            const { promptScore } = draft.critique;
-            if (Number.isFinite(promptScore) && promptScore > (concept.bestScore ?? -Infinity)) {
-              concept.bestScore = promptScore;
-            }
-            concept.lastFeedback = draft.critique.feedback;
-            showConceptHeading();
-            previousDraft = draft;
-            previousImageBase64 = imageBase64;
-            notices = draft.warnings.map((warning) => `Rule warning: ${warning}`);
             if (isStopRequested) break;
 
-            const decision = await decide(run, prompt, concept, draft, imageBase64);
+            const decision = await decide(run, prompt, concept, judged);
+            const picked = judged.find(({ draft }) => draft.attempt === decision.attempt);
+            previousDraft = picked.draft;
+            previousImageBase64 = picked.imageBase64;
+            notices = previousDraft.warnings.map((warning) => `Rule warning: ${warning}`);
             if (decision.mode === "done") {
-              doneDraft = draft;
+              doneDraft = previousDraft;
               break;
             }
             if (decision.mode === "switch") {
@@ -1457,13 +1569,23 @@
         }
       }
 
+      function showQuestion(record, question) {
+        if (!question.isReadable) {
+          appendElement(record, "p", "Ideator's answer could not be read: the Maker draws without it.", "warning");
+          return;
+        }
+        appendElement(record, "p", `Answer: “${question.answer}”`, "chosen");
+        if (question.say) appendElement(record, "p", `Ideator to Maker: “${question.say}”`);
+      }
+
       // Also shows the rescues of older runs: same fields, steer or switch.
       function showDecision(record, decision) {
         if (!decision.isReadable) {
           appendElement(record, "p", "Ideator's answer could not be read: the Maker carries on.", "warning");
           return;
         }
-        appendElement(record, "p", `Ideator: ${decision.mode}.`, "chosen");
+        appendElement(record, "p", `Ideator: ${decision.mode}${decision.attempt ? `, attempt ${decision.attempt}` : ""}.`, "chosen");
+        if (decision.pickWarning) appendElement(record, "p", decision.pickWarning, "warning");
         if (decision.warning) appendElement(record, "p", decision.warning, "warning");
         if (decision.mode === "switch" && decision.approach) {
           const { approach } = decision;
@@ -1639,10 +1761,16 @@
           );
           showConcept(concept);
           for (const draft of run.drafts.filter((known) => known.conceptNumber === concept.number)) {
+            for (const question of (run.questions ?? []).filter((known) => known.attempt === draft.attempt)) {
+              const { record, thoughtsText } = startIdeatorRecord(`Question before attempt ${question.attempt}`);
+              thoughtsText.textContent = getKeyThoughts(question.rawText ?? "");
+              appendElement(record, "p", `Maker asks: “${question.ask}”`);
+              showQuestion(record, question);
+            }
             showMakerDraft(draft);
             if (draft.critique) showCritique(draft);
-            for (const decision of decisions.filter((known) => known.attempt === draft.attempt)) {
-              const { record, thoughtsText } = startIdeatorRecord(`${label} after attempt ${decision.attempt}`);
+            for (const decision of decisions.filter((known) => (known.afterAttempt ?? known.attempt) === draft.attempt)) {
+              const { record, thoughtsText } = startIdeatorRecord(`${label} after attempt ${draft.attempt}`);
               thoughtsText.textContent = getKeyThoughts(decision.rawText ?? "");
               showDecision(record, decision);
             }
@@ -1950,6 +2078,7 @@
         check(decision.mode === "switch" && decision.approach.name === "x", "decision parsed");
         check(decision.thoughts === "- one", "decision thoughts");
         check(readDecision('{"mode":"done"}').mode === "done", "done parsed");
+        check(readDecision('{"mode":"steer","attempt":2}').attempt === 2, "chosen variant parsed");
         check(readDecision('{"mode":"stop"}').mode === "steer", "unknown mode steers");
         const unreadableDecision = readDecision("no json");
         check(!unreadableDecision.isReadable && unreadableDecision.mode === "steer", "unreadable decision steers");

@@ -8,7 +8,8 @@ answer a prompt with circles, squares and triangles on an A3 portrait canvas.
 - **Maker** (convergent) turns it into a composition of black and white shapes.
 - **Critic** sees only the rendered image and the prompt, and scores it.
 
-The Ideator leads the concept: after every critique it declares the work done,
+A concept starts with three variants, and the Maker may ask the Ideator one
+question before it draws. The Ideator leads the concept: after every critique it declares the work done,
 gives the Maker a note, or switches to another concept. There is no attempt
 limit and no score threshold; a run can also be stopped by hand.
 

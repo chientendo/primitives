@@ -58,8 +58,12 @@ run; no page reload needed.
    and streamed live into the page, the rest (`- `) only into the log; then
    finds `APPROACH_COUNT` approaches to the prompt, chooses one itself and says
    why. Thoughts and all approaches are logged.
-2. **Maker** (convergent): turns the chosen approach into a composition (JSON)
-   and gives it a title.
+2. **Maker** (convergent): turns the chosen approach into compositions (JSON),
+   each with a title. A concept starts with `VARIANT_COUNT` (3) clearly
+   different **variants**, each an attempt of its own and judged on its own;
+   later revisions are one composition each. Before drawing, the Maker may ask
+   the Ideator one **question** per attempt (`{"ask": …}`, `Task: answer`);
+   after the answer it must draw.
 3. **Critic**, one call: sees only the rendered PNG and the original prompt,
    never the approach, the title or earlier attempts. It analyzes the work and
    gives `compositionScore` and `feelScore` (0–100, each with a reason) plus
@@ -69,7 +73,9 @@ run; no page reload needed.
    critique and the closed and untried approaches (`Task: decide`). It thinks
    out loud, then decides: `done` (the work is finished), `steer` (one note
    for the next revision) or `switch` (close the concept and hand over a
-   fresh approach). The score is a hint for it, not a rule. Closed concepts
+   fresh approach). After variants it sees them side by side in one image
+   and chooses one with `attempt`; the others are dropped. A missing choice
+   takes the first variant, with a warning. The score is a hint for it, not a rule. Closed concepts
    can never be chosen again; a switch to one is shown as a warning and
    steers instead.
 5. The Maker revises with its previous composition, the rendered image, the
@@ -371,6 +377,8 @@ tables for anything with columns.
 | **approach** | One idea of the Ideator: `name`, `strategy`, `idea`, `principle`, `composition`. | concept, idea (as object), option |
 | **ideation** | One Ideator answer: `thoughts`, `approaches`, `chosenIndex`, `reason`. A run has one per concept. | brainstorm |
 | **concept** | An approach the Maker works on: `number`, `approach`, `attemptCount`, `bestScore`, `lastFeedback`, `isClosed`. | idea, direction |
+| **variant** | One of the `VARIANT_COUNT` drafts at a concept's start; the Ideator chooses one. | option, sketch |
+| **question** | The Maker's one question before an attempt and the Ideator's answer: `ask`, `answer`, `say`. | query, clarification |
 | **decision** | The Ideator's answer after a critique: thoughts, then `mode` (`done`, `steer` or `switch`), `note`, `say`, and `approach` for a switch. Older runs call it a rescue. | rescue, help, intervention |
 | **thoughts** | The Ideator's short lines before its JSON: `* ` lines are key and shown live, `- ` lines are detail for the log. | reasoning, chain of thought, log |
 | **shape** | One placed form: `kind`, `x`, `y`, `width`, `height`, `skew`, `rotation`, `fill`. | element, item, figure, object |

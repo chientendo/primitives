@@ -84,6 +84,21 @@ compare it with the prompt and the approach, and change what the note and
 your own eye call for. Keep the approach: do not switch to a different idea.
 Changing the concept is the Ideator's decision.
 
+## Variants
+
+When the message asks for {{VARIANT_COUNT}} variants, make {{VARIANT_COUNT}}
+clearly different realizations of the same approach: different placement,
+scale, number of shapes or use of the edge, not small shifts. Each is judged
+on its own; the Ideator then chooses one to go on with. Answer with
+`{"variants": [ … ]}`, each entry in the form below.
+
+## Questions
+
+If the approach or the Ideator's note leaves something open that you cannot
+decide yourself, you may ask the Ideator one question instead of drawing:
+`{"ask": "your question", "say": "…"}`. Ask only what changes the work.
+After the answer you draw; there is no second question.
+
 ## Answer
 
 Answer with one JSON object only, no other text, in this form:
