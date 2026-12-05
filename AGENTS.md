@@ -64,27 +64,22 @@ run; no page reload needed.
    never the approach, the title or earlier attempts. It analyzes the work and
    gives `compositionScore` and `feelScore` (0–100, each with a reason) plus
    feedback. **The code** computes `promptScore` as their rounded mean.
-4. Below `SCORE_THRESHOLD` (95) the Maker revises the same concept, with its
-   previous composition, the rendered image, the feedback and any rule
-   warnings.
-5. **Rescue:** after two attempts in a row without a better score (and once
-   more before the concept closes), the Ideator is called with the prompt, the
-   approach, the rendered image, the Critic's feedback and the scores. It
-   either gives one note for the next revision (`steer`) or, if the idea itself
-   is exhausted, closes the concept early and hands over a fresh approach
-   (`switch`). At most two rescues per concept; a rescue never resets the
-   stagnation count. Its thoughts are shown, its `say` is voiced, the note goes
-   only to the Maker.
-6. **Stagnation:** after `STAGNATION_LIMIT` (5) attempts in a row without a new
-   best score for the concept (unreadable attempts count), the concept is
-   closed. The Ideator is called with `Task: switch`: it gets every closed
-   concept with its best score and the Critic's last feedback, plus the
-   untried approaches, thinks out loud and picks one or proposes new ones.
-   Closed concepts can never be chosen again (one retry, then the run stops).
-   The Maker starts the new concept fresh.
-7. No attempt limit: the run ends at the threshold or with **Stop after this
-   attempt**.
-8. **Final:** the attempt that reached the threshold. If stopped by hand, the
+4. **Decision:** after every judged attempt the Ideator, who leads the
+   concept, gets the prompt, the approach, the rendered image, the full
+   critique and the closed and untried approaches (`Task: decide`). It thinks
+   out loud, then decides: `done` (the work is finished), `steer` (one note
+   for the next revision) or `switch` (close the concept and hand over a
+   fresh approach). The score is a hint for it, not a rule. Closed concepts
+   can never be chosen again; a switch to one is shown as a warning and
+   steers instead.
+5. The Maker revises with its previous composition, the rendered image, the
+   Ideator's note and any rule warnings. It never sees the critique: the
+   Critic speaks to the Ideator, the Ideator to the Maker. After a switch the
+   Maker starts the new concept fresh. An unreadable or all-white answer gets
+   no critique and no decision; the Maker simply tries again.
+6. No attempt limit and no threshold: the run ends when the Ideator says
+   `done`, or with **Stop after this attempt**.
+7. **Final:** the attempt the Ideator declared done. If stopped by hand, the
    best attempt of the whole run (earlier one on a tie), marked in
    `final.selection` and on the page as "best of N attempts". That is a
    best-of; say so wherever the final is shown.
@@ -219,9 +214,9 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
 
 ### Voices
 
-- Every agent answers with `say`: one or two spoken sentences. Ideator and
-  Critic speak to the Maker ("Maker, …"); the Maker explains what it made or
-  changed, without addressing the Critic. That `say` is the only thing an agent
+- Every agent answers with `say`: one or two spoken sentences. The Ideator
+  speaks to the Maker ("Maker, …"), the Critic to the Ideator ("Ideator, …");
+  the Maker explains what it made or changed, without addressing the Critic. That `say` is the only thing an agent
   voices; thoughts, titles and scores are never spoken.
 - The page speaks with the browser's built-in voices (Web Speech API), one per
   agent, chosen under Settings and saved with the run (`run.voices`).
@@ -236,15 +231,16 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
 
 - On top, the **control bar**: prompt, Run, Stop, Mute, downloads, Load run,
   timelapse, Invert, and Settings as a fold-out.
-- Below it, the **run strip**: prompt, concept, its best score, attempts
-  without gain (`2/5`), the agent at work, and while a call runs its model,
+- Below it, the **run strip**: prompt, concept, its best score, its number of
+  attempts, the agent at work, and while a call runs its model,
   seconds and characters. When the run ends it shows the final and how it was
   chosen.
 - Then one **panel** per agent: Ideator | Maker | Critic. Each fills the
   window height and scrolls on its own. Its newest record stands on top, the
   history below it, newest first.
   - Ideator: live key thoughts, the chosen approach, the reason and its `say`;
-    the other approaches fold away. Rescues go here too.
+    the other approaches fold away. Its decisions after each attempt go here
+    too.
   - Maker: the newest work large, only the image and its title, shown as soon
     as it is drawn (the score is in the Critic panel); after the run, the
     final. Below, the posters grouped by concept, newest concept on top;
@@ -354,7 +350,7 @@ tables for anything with columns.
 
 - Variables and functions: `camelCase`.
 - Constants that configure the experiment: `UPPER_SNAKE` (`CANVAS_WIDTH`,
-  `SCORE_THRESHOLD`).
+  `APPROACH_COUNT`).
 - Functions start with a verb: `renderSvg`, `readComposition`, `callModel`,
   `showDraft`.
 - Booleans start with `is`, `has` or `can`: `isReadable`, `hasRotation`.
@@ -374,9 +370,8 @@ tables for anything with columns.
 | **agent** | One of `ideator`, `maker`, `critic`. | bot, assistant, role |
 | **approach** | One idea of the Ideator: `name`, `strategy`, `idea`, `principle`, `composition`. | concept, idea (as object), option |
 | **ideation** | One Ideator answer: `thoughts`, `approaches`, `chosenIndex`, `reason`. A run has one per concept. | brainstorm |
-| **concept** | An approach the Maker works on: `number`, `approach`, `attemptCount`, `bestScore`, `rescueCount`, `isClosed`. | idea, direction |
-| **stagnation** | `STAGNATION_LIMIT` attempts in a row without a new best score; closes the concept. | plateau, stuck |
-| **rescue** | An Ideator answer while the Maker is stuck: thoughts, then `mode` (`steer` or `switch`), `note`, `say`, and `approach` for a switch. At most two per concept. | help, intervention |
+| **concept** | An approach the Maker works on: `number`, `approach`, `attemptCount`, `bestScore`, `lastFeedback`, `isClosed`. | idea, direction |
+| **decision** | The Ideator's answer after a critique: thoughts, then `mode` (`done`, `steer` or `switch`), `note`, `say`, and `approach` for a switch. Older runs call it a rescue. | rescue, help, intervention |
 | **thoughts** | The Ideator's short lines before its JSON: `* ` lines are key and shown live, `- ` lines are detail for the log. | reasoning, chain of thought, log |
 | **shape** | One placed form: `kind`, `x`, `y`, `width`, `height`, `skew`, `rotation`, `fill`. | element, item, figure, object |
 | **kind** | `"circle"`, `"square"` or `"triangle"`. | type, form |
@@ -404,31 +399,36 @@ tables for anything with columns.
 
 ## Deviations from the concept
 
-The concept (Notion V4, 2 Dec 2026) says otherwise in eight points. These are
-decisions for the prototype, made on 4 Dec 2026:
+The concept (Notion V4, 2 Dec 2026) says otherwise in nine points. These are
+decisions for the prototype, made on 4 and 5 Dec 2026:
 
 1. **A3 portrait canvas** instead of a square one.
 2. **Kinds may repeat, without an upper limit.** The concept allowed each form
    at most once. This also makes prompts such as repetition and similarity
    possible.
-3. **The machine revises until the Critic gives 95.** No attempt limit
-   (changed on 4 Dec 2026 from "at most two revisions, like a human"). The
-   concept gives both sides the same two revisions; the number of attempts is
-   therefore logged with every run and must be shown next to machine drafts.
+3. **Unlimited attempts, for human and machine, and each decides when it is
+   done.** The concept gives both sides two revisions. Changed on 5 Dec 2026:
+   no attempt limit and no score threshold; the machine's Ideator declares the
+   work done, as a human would. The number of attempts is logged and must be
+   shown next to every work, human or machine.
 4. **Lenient reading.** Rule breaks are drawn and logged as warnings; an
    unreadable answer and an all-white one count as a failed attempt.
 5. **Shapes may extend beyond the canvas** and are cropped by its edge. The
    concept required every shape to stay fully inside.
-6. **The machine may change its concept.** After 5 attempts without a better
-   score the Ideator picks another approach. A human keeps one idea.
+6. **The machine may change its concept.** The Ideator decides it after any
+   critique. A human keeps one idea.
 7. **Stopping by hand picks the best attempt.** The concept rules out any
-   best-of; here it happens only when a run is stopped below the threshold,
-   and the final says so.
+   best-of; here it happens only when a run is stopped by hand, and the final
+   says so.
 8. **Vocabulary 1.3: stretch, skew and white.** The concept forbade
    distortion and allowed black only. Now shapes may be stretched and skewed
    (affine, no mirroring, no perspective) and filled black or white, so space
    can be suggested in axonometry. The human drawing station gets the same
    means.
+9. **Both sides get the Critic's judgement after every attempt.** The concept
+   has no judge during the work. Decided on 5 Dec 2026, so human and machine
+   work with the same information. They work at different times and never
+   see each other's work.
 
 ## Git
 

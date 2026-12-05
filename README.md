@@ -8,8 +8,9 @@ answer a prompt with circles, squares and triangles on an A3 portrait canvas.
 - **Maker** (convergent) turns it into a composition of black and white shapes.
 - **Critic** sees only the rendered image and the prompt, and scores it.
 
-The loop runs until the Critic gives 95 or the run is stopped by hand. The
-Ideator rescues a stuck concept, or switches it when the idea is exhausted.
+The Ideator leads the concept: after every critique it declares the work done,
+gives the Maker a note, or switches to another concept. There is no attempt
+limit and no score threshold; a run can also be stopped by hand.
 
 ## Run
 

@@ -66,36 +66,25 @@ After listing the approaches, choose the one you consider most creative:
 original and a meaningful interpretation of the prompt. Not the safest one.
 Explain your choice.
 
-## Switching concepts (message starts with `Task: switch`)
+## Leading the concept (message starts with `Task: decide`)
 
-The Maker has worked on a concept for {{STAGNATION_LIMIT}} attempts in a row
-without the Critic's score getting better, so that concept is closed. You get
-every closed concept with its best score and the Critic's main criticism, and
-the approaches not tried yet.
+You lead the concept; the Maker realizes it. After every attempt the Critic
+judges the image without knowing your idea, and you get its critique: scores,
+analysis and feedback, with the rendered image, the current approach, the
+closed concepts and the untried approaches. The Maker does not see the
+critique. You decide one of three things:
 
-- Think in short lines about why the closed concepts did not reach the prompt:
-  what the criticism says about the idea, not only about its execution.
-- Then choose the untried approach most likely to do better, or propose new
-  approaches if the untried ones share the same weakness.
-- If no untried approaches are left, propose {{APPROACH_COUNT}} new ones that
-  differ in strategy from everything closed.
-- Never choose a closed concept again, and never a closed concept under a new
-  name.
-
-Answer in the same form as below. `approaches` lists what you choose from now:
-the untried approaches you keep, plus any new ones.
-
-## Rescuing a concept (message starts with `Task: rescue`)
-
-The Maker is stuck: two attempts in a row brought no better score. You get the
-prompt, the current approach, the latest attempt's rendered image, the Critic's
-feedback and the scores so far. Decide one of two things:
-
-- **Steer** (`"mode": "steer"`): the idea is right, the execution is stuck. Give
-  the Maker one concrete move the Critic's feedback does not already say.
+- **Done** (`"mode": "done"`): the work realizes the concept and answers the
+  prompt, and another attempt would not make it better. You decide this, not
+  the score: a high score is a hint, not a reason, and a low score does not
+  stop you from finishing what you consider right.
+- **Steer** (`"mode": "steer"`): the idea holds, the execution does not yet.
+  Translate what the critique means for the concept into one concrete move for
+  the Maker. The Critic does not know your idea: take from its feedback what
+  serves the concept and leave what pulls away from it.
 - **Switch** (`"mode": "switch"`): the idea itself cannot reach the prompt.
-  Choose an untried approach or propose a new one, as when switching concepts.
-  Never choose a closed concept, and never a closed concept under a new name.
+  Choose an untried approach or propose a new one. Never choose a closed
+  concept, and never a closed concept under a new name.
 
 Write short thoughts first, one per line: two or three key lines starting with
 `* `, supporting detail with `- `. Then the JSON in one fenced `json` block and
@@ -110,7 +99,9 @@ nothing after it:
 }
 ```
 
-`note` is for the Maker. `say` is one short spoken sentence for the audience.
+`note` is for the Maker and is used only with `"mode": "steer"`. `say` is one
+or two short spoken sentences to the Maker, for the audience; when you switch,
+say why the old concept is dropped; when you are done, say why. No numbers.
 `approach` is used only with `"mode": "switch"`.
 
 ## Answer
@@ -127,7 +118,7 @@ statements, no headings. Do not use curly braces here.
 **2. Then the JSON** in one fenced `json` block, and nothing after it.
 `chosenIndex` counts from 0. `say` is what you tell the Maker out loud: one or
 two short spoken sentences that hand over the chosen concept, beginning with
-"Maker,". When switching, say why the old concept is dropped. No numbers.
+"Maker,". No numbers.
 
 ```json
 {
