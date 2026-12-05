@@ -64,19 +64,23 @@ run; no page reload needed.
    never the approach, the title or earlier attempts. It analyzes the work and
    gives `compositionScore` and `feelScore` (0–100, each with a reason) plus
    feedback. **The code** computes `promptScore` as their rounded mean.
-4. **Decision:** after every judged attempt the Ideator, who leads the
-   concept, gets the prompt, the approach, the rendered image, the full
-   critique and the closed and untried approaches (`Task: decide`). It thinks
-   out loud, then decides: `done` (the work is finished), `steer` (one note
-   for the next revision) or `switch` (close the concept and hand over a
-   fresh approach). The score is a hint for it, not a rule. Closed concepts
-   can never be chosen again; a switch to one is shown as a warning and
-   steers instead.
-5. The Maker revises with its previous composition, the rendered image, the
-   Ideator's note and any rule warnings. It never sees the critique: the
-   Critic speaks to the Ideator, the Ideator to the Maker. After a switch the
-   Maker starts the new concept fresh. An unreadable or all-white answer gets
-   no critique and no decision; the Maker simply tries again.
+4. **Board:** all agents share one board (`run.board`): every approach, note,
+   question, drawing and critique is a post. After the first ideation the
+   run goes in rounds. In each round Ideator and Maker read the same board
+   **at the same time** (`Task: board`, two calls in parallel); neither waits
+   for the other, so a note reaches the Maker only in the next round. Agents
+   see the last `BOARD_LENGTH` (30) posts.
+5. Each round the **Ideator** makes one move, its **decision**: `done` (the
+   newest judged attempt is finished), `steer` (a note on the board, also the
+   answer to a question), `switch` (close the concept, new approach) or `pass`.
+   The score is a hint for it, not a rule. The **Maker** either draws (revising
+   its latest judged composition, with the image) or posts one question
+   (`{"ask": …}`). It sees the whole board, Critic feedback included; where
+   the Ideator and the Critic disagree it follows the Ideator. The **Critic**
+   stays blind: it is not in the rounds, it judges every new drawing from the
+   PNG and the prompt only, and its critique is posted. A drawing made in the
+   round the Ideator says `done` is kept but not judged (`isLate`).
+   Unreadable or all-white drawings get no critique.
 6. No attempt limit and no threshold: the run ends when the Ideator says
    `done`, or with **Stop after this attempt**.
 7. **Final:** the attempt the Ideator declared done. If stopped by hand, the
@@ -215,7 +219,7 @@ Ollama, LM Studio and the llama.cpp server speak the OpenAI chat API:
 ### Voices
 
 - Every agent answers with `say`: one or two spoken sentences. The Ideator
-  speaks to the Maker ("Maker, …"), the Critic to the Ideator ("Ideator, …");
+  speaks to the Maker ("Maker, …"), the Critic to Ideator and Maker;
   the Maker explains what it made or changed, without addressing the Critic. That `say` is the only thing an agent
   voices; thoughts, titles and scores are never spoken.
 - The page speaks with the browser's built-in voices (Web Speech API), one per
@@ -371,7 +375,9 @@ tables for anything with columns.
 | **approach** | One idea of the Ideator: `name`, `strategy`, `idea`, `principle`, `composition`. | concept, idea (as object), option |
 | **ideation** | One Ideator answer: `thoughts`, `approaches`, `chosenIndex`, `reason`. A run has one per concept. | brainstorm |
 | **concept** | An approach the Maker works on: `number`, `approach`, `attemptCount`, `bestScore`, `lastFeedback`, `isClosed`. | idea, direction |
-| **decision** | The Ideator's answer after a critique: thoughts, then `mode` (`done`, `steer` or `switch`), `note`, `say`, and `approach` for a switch. Older runs call it a rescue. | rescue, help, intervention |
+| **board** | The posts all agents share, `run.board`: `number`, `agentName`, `kind`, `text`, `conceptNumber`. | chat, channel, log |
+| **round** | One parallel turn of Ideator and Maker on the board. | step, tick |
+| **decision** | The Ideator's move in a round: thoughts, then `mode` (`done`, `steer`, `switch` or `pass`), `note`, `say`, and `approach` for a switch. Older runs call it a rescue. | rescue, help, intervention |
 | **thoughts** | The Ideator's short lines before its JSON: `* ` lines are key and shown live, `- ` lines are detail for the log. | reasoning, chain of thought, log |
 | **shape** | One placed form: `kind`, `x`, `y`, `width`, `height`, `skew`, `rotation`, `fill`. | element, item, figure, object |
 | **kind** | `"circle"`, `"square"` or `"triangle"`. | type, form |

@@ -513,6 +513,8 @@
       // An equilateral triangle's height is its width times this.
       const EQUILATERAL_RATIO = 0.866;
       const APPROACH_COUNT = 5;
+      // Posts of the shared board each agent reads; older ones drop out of view.
+      const BOARD_LENGTH = 30;
       const MAX_TITLE_WORDS = 5;
       const OUTPUT_LANGUAGE = "English";
       const CRITIC_IMAGE_HEIGHT = 1024;
@@ -541,6 +543,7 @@
         MAX_SIZE,
         MAX_SKEW,
         APPROACH_COUNT,
+        BOARD_LENGTH,
         MAX_TITLE_WORDS,
         OUTPUT_LANGUAGE,
         CRITIC_IMAGE_HEIGHT,
@@ -1013,20 +1016,45 @@
 
       // ---------- The loop ----------
 
-      function buildMakerMessage(prompt, approach, previousDraft, note, notices) {
+      function buildMakerMessage(run, prompt, concept, latest, notices) {
         const parts = [
+          "Task: board",
           `Prompt: ${prompt.en}`,
-          `Approach to realize:\n${JSON.stringify(approach, null, 2)}`,
+          `Approach to realize:\n${JSON.stringify(concept.approach, null, 2)}`,
         ];
-        if (previousDraft) {
+        if (latest) {
           parts.push(
-            `Your previous composition (its rendered image is attached):\n${JSON.stringify({ shapes: previousDraft.shapes, title: previousDraft.title })}`,
+            `Your latest judged composition, attempt ${latest.draft.attempt} (its rendered image is attached):\n${JSON.stringify({ shapes: latest.draft.shapes, title: latest.draft.title })}`,
           );
         }
         if (notices.length > 0) parts.push(notices.join("\n"));
-        if (note) parts.push(`Ideator's note:\n${note}`);
-        parts.push(previousDraft ? "Revise your composition." : "Create your composition.");
+        parts.push(`Board, newest last:\n${describeBoard(run)}`);
+        parts.push(latest ? "Revise your composition, or ask." : "Create your composition, or ask.");
         return parts.join("\n\n");
+      }
+
+      function postToBoard(run, agentName, kind, text) {
+        run.board.push({
+          number: run.board.length + 1,
+          agentName,
+          kind,
+          text,
+          conceptNumber: run.concepts.at(-1)?.number ?? null,
+        });
+      }
+
+      // shortcut: agents see the last BOARD_LENGTH posts; raise it when the context length allows.
+      function describeBoard(run) {
+        return (
+          run.board
+            .slice(-BOARD_LENGTH)
+            .map((post) => `#${post.number} ${post.agentName} (${post.kind}): ${post.text}`)
+            .join("\n") || "empty"
+        );
+      }
+
+      function describeApproach(approach) {
+        return `${approach.name} (${approach.strategy}; ${approach.principle}). ${approach.idea} ${approach.composition}`;
       }
 
       // The Ideator answers with thoughts, then { approaches, chosenIndex, reason }.
@@ -1077,32 +1105,32 @@
         );
       }
 
-      // After every judged attempt the Ideator, who leads the concept, reads the critique.
-      function buildDecisionMessage(prompt, concept, draft, run) {
+      function buildBoardMessage(run, prompt, concept, latest) {
         const triedNames = run.concepts.map((known) => normalizeName(known.approach.name));
         const untried = run.approaches.filter(
           (approach) => !triedNames.includes(normalizeName(approach.name)),
         );
-        const { critique } = draft;
         return [
-          "Task: decide",
+          "Task: board",
           `Prompt: ${prompt.en}`,
           `Current approach:\n${JSON.stringify(concept.approach, null, 2)}`,
-          `Latest attempt (its rendered image is attached): attempt ${draft.attempt} of the run, ${concept.attemptCount} in this concept, title "${draft.title}". Best score for this concept so far: ${concept.bestScore ?? "none"}.`,
-          `Critique: score ${critique.promptScore} (composition ${critique.compositionScore}: ${critique.compositionReason} Feel ${critique.feelScore}: ${critique.feelReason})\nAnalysis: ${critique.analysis || "none"}\nFeedback: ${critique.feedback || "none"}`,
+          latest
+            ? `Newest judged attempt: ${latest.draft.attempt}, "${latest.draft.title}" (its rendered image is attached). ${concept.attemptCount} attempts in this concept, best score so far ${concept.bestScore ?? "none"}.`
+            : "No judged attempt in this concept yet.",
           `Closed concepts (never choose these again):\n${describeClosedConcepts(run)}`,
           untried.length > 0
             ? `Untried approaches:\n${JSON.stringify(untried, null, 2)}`
             : "No untried approaches are left. You may propose new ones.",
+          `Board, newest last:\n${describeBoard(run)}`,
         ].join("\n\n");
       }
 
-      // Unreadable or unknown modes steer with no note: the Maker carries on.
+      // Unreadable or unknown modes pass: the Ideator adds nothing this round.
       function readDecision(rawText) {
         const parsed = extractJson(rawText);
         return {
           isReadable: parsed !== null,
-          mode: ["done", "switch"].includes(parsed?.mode) ? parsed.mode : "steer",
+          mode: ["done", "steer", "switch"].includes(parsed?.mode) ? parsed.mode : "pass",
           note: typeof parsed?.note === "string" ? parsed.note : "",
           say: typeof parsed?.say === "string" ? parsed.say : "",
           approach: parsed?.approach ?? null,
@@ -1111,24 +1139,27 @@
         };
       }
 
-      async function decide(run, prompt, concept, draft, imageBase64) {
-        const heading = `Decision after attempt ${draft.attempt}`;
-        setStatus(describeRun(run, `Ideator: ${heading}`));
-        const { record, thoughtsText } = startIdeatorRecord(heading);
+      async function ideatorTurn(run, prompt, concept, latest, round) {
+        const { record, thoughtsText } = startIdeatorRecord(`Round ${round}`);
         const decision = readDecision(
           await callModel(run, "ideator", {
-            text: buildDecisionMessage(prompt, concept, draft, run),
-            imageBase64,
+            text: buildBoardMessage(run, prompt, concept, latest),
+            imageBase64: latest?.imageBase64,
             onText: (partialText) => {
               thoughtsText.textContent = getKeyThoughts(partialText);
             },
           }),
         );
-        showCutOffWarning(run, run.calls.at(-1), record);
+        showCutOffWarning(run, run.calls.findLast((call) => call.agentName === "ideator"), record);
         thoughtsText.textContent = getKeyThoughts(decision.rawText);
         decision.conceptNumber = concept.number;
-        decision.attempt = draft.attempt;
-        // A switch to a known concept cannot be followed; said openly, then steered.
+        decision.round = round;
+        decision.afterAttempt = latest?.draft.attempt ?? null;
+        if (decision.mode === "done" && !latest) {
+          decision.mode = "pass";
+          decision.warning = "Done before any judged attempt: passing instead.";
+        }
+        // A switch to a known concept cannot be followed; said openly, then passed.
         if (
           decision.mode === "switch" &&
           (!decision.approach?.name ||
@@ -1136,13 +1167,20 @@
               (known) => normalizeName(known.approach.name) === normalizeName(decision.approach.name),
             ))
         ) {
-          decision.mode = "steer";
-          decision.warning = `Switch to "${decision.approach?.name ?? "no approach"}" not possible: unknown or already tried. Steering instead.`;
+          decision.mode = "pass";
+          decision.warning = `Switch to "${decision.approach?.name ?? "no approach"}" not possible: unknown or already tried. Passing instead.`;
         }
         run.decisions.push(decision);
         showDecision(record, decision);
-        speak("ideator", decision.say);
         return decision;
+      }
+
+      async function makerTurn(run, prompt, concept, latest, notices) {
+        const makerText = await callModel(run, "maker", {
+          text: buildMakerMessage(run, prompt, concept, latest, notices),
+          imageBase64: latest?.imageBase64,
+        });
+        return { makerText, makerCall: run.calls.findLast((call) => call.agentName === "maker") };
       }
 
       // Two sub-scores from the Critic; the code, not the model, computes the score.
@@ -1204,6 +1242,7 @@
           calls: [],
           ideations: [],
           decisions: [],
+          board: [],
           approaches: [],
           concepts: [],
           drafts: [],
@@ -1215,6 +1254,7 @@
         run.approaches.push(...run.ideations.at(-1).approaches);
         let ideatorSay = run.ideations.at(-1).say ?? "";
         let doneDraft = null;
+        let round = 0;
 
         // No attempt limit: runs until the Ideator says done or the Stop button.
         while (approach) {
@@ -1229,78 +1269,96 @@
           };
           run.concepts.push(concept);
           approach = null;
+          postToBoard(run, "ideator", "approach", `${describeApproach(concept.approach)} “${concept.ideatorSay}”`);
           const conceptHeading = showConcept(concept);
           const showConceptHeading = () => {
             conceptHeading.textContent = describeConcept(concept);
           };
 
-          // A new concept starts fresh: no earlier drafts for the Maker.
-          let previousDraft = null;
-          let previousImageBase64 = null;
-          let note = "";
+          // The newest judged draft of this concept, with its image.
+          let latest = null;
           // Rule warnings and failed answers are about execution, so they go to the Maker.
           let notices = [];
           while (!isStopRequested) {
-            const attempt = run.drafts.length + 1;
-            concept.attemptCount += 1;
-            setStatus(describeRun(run, `Maker: attempt ${attempt}`));
-            const makerText = await callModel(run, "maker", {
-              text: buildMakerMessage(prompt, concept.approach, previousDraft, note, notices),
-              imageBase64: previousImageBase64,
-            });
-            const makerCall = run.calls.at(-1);
+            round += 1;
+            setStatus(describeRun(run, `Round ${round}: Ideator and Maker read the board`));
+            // Both read the same board at once; neither waits for the other.
+            const [decision, { makerText, makerCall }] = await Promise.all([
+              ideatorTurn(run, prompt, concept, latest, round),
+              makerTurn(run, prompt, concept, latest, notices),
+            ]);
+            if (decision.mode === "steer" && decision.note) postToBoard(run, "ideator", "note", decision.note);
+            if (decision.mode === "switch") postToBoard(run, "ideator", "switch", describeApproach(decision.approach));
+            if (decision.mode === "done") postToBoard(run, "ideator", "done", `attempt ${decision.afterAttempt} is finished`);
+            speak("ideator", decision.say);
+
             const parsed = extractJson(makerText);
-            const draft = {
-              attempt,
-              conceptNumber: concept.number,
-              isReadable: parsed !== null,
-              rawText: makerText,
-            };
-            run.drafts.push(draft);
-            if (!draft.isReadable) {
-              notices = ["Your previous answer could not be read as JSON. Answer with the JSON object only."];
-              showCutOffWarning(run, makerCall, showMakerDraft(draft));
-              continue;
+            if (typeof parsed?.ask === "string" && parsed.ask.trim()) {
+              postToBoard(run, "maker", "question", parsed.ask);
+              const { record } = startIdeatorRecord(`Maker asks, round ${round}`);
+              appendElement(record, "p", `“${parsed.ask}”`, "chosen");
+              speak("maker", parsed.say);
+            } else {
+              const draft = {
+                attempt: run.drafts.length + 1,
+                conceptNumber: concept.number,
+                isReadable: parsed !== null,
+                rawText: makerText,
+              };
+              run.drafts.push(draft);
+              concept.attemptCount += 1;
+              if (draft.isReadable) {
+                Object.assign(draft, readComposition(parsed));
+                draft.say = typeof parsed.say === "string" ? parsed.say : "";
+                draft.svg = renderSvg(draft.shapes);
+                draft.isEmpty = isBlankComposition(draft.shapes);
+              }
+              // Drawn while the Ideator declared the work done: kept, not judged.
+              draft.isLate = decision.mode === "done";
+              if (!draft.isReadable || draft.isEmpty || draft.isLate) {
+                if (!draft.isReadable) {
+                  notices = ["Your previous answer could not be read as JSON. Answer with the JSON object only."];
+                } else if (draft.isEmpty) {
+                  notices = [
+                    "Nothing was visible: a white shape disappears on the white ground, and only circle, square and triangle exist. Build with black shapes first.",
+                  ];
+                }
+                if (!draft.isLate) postToBoard(run, "maker", "draft", `attempt ${draft.attempt} failed: ${notices[0]}`);
+                showCutOffWarning(run, makerCall, showMakerDraft(draft));
+              } else {
+                const imageBase64 = await renderPngBase64(draft.svg);
+                // The work stands before the Critic looks at it.
+                const pendingPoster = showMakerDraft(draft);
+                speak("maker", draft.say);
+                postToBoard(run, "maker", "draft", `attempt ${draft.attempt}, “${draft.title}”: ${draft.say}`);
+
+                await critique(run, prompt, draft, imageBase64);
+                const poster = showDraft(panels.maker.currentArea, draft);
+                poster.classList.add("is-scored");
+                pendingPoster.replaceWith(poster);
+                showCutOffWarning(run, makerCall, poster);
+                showCutOffWarning(run, run.calls.at(-1), showCritique(draft));
+                speak("critic", draft.critique.say);
+                const { critique: judgement } = draft;
+                postToBoard(
+                  run,
+                  "critic",
+                  "critique",
+                  `attempt ${draft.attempt}: score ${judgement.promptScore} (composition ${judgement.compositionScore}, feel ${judgement.feelScore}). ${judgement.analysis} Feedback: ${judgement.feedback || "none"}`,
+                );
+
+                if (Number.isFinite(judgement.promptScore) && judgement.promptScore > (concept.bestScore ?? -Infinity)) {
+                  concept.bestScore = judgement.promptScore;
+                }
+                concept.lastFeedback = judgement.feedback;
+                showConceptHeading();
+                latest = { draft, imageBase64 };
+                notices = draft.warnings.map((warning) => `Rule warning: ${warning}`);
+              }
             }
 
-            Object.assign(draft, readComposition(parsed));
-            draft.say = typeof parsed.say === "string" ? parsed.say : "";
-            draft.svg = renderSvg(draft.shapes);
-            if (isBlankComposition(draft.shapes)) {
-              draft.isEmpty = true;
-              notices = [
-                "Nothing was visible: a white shape disappears on the white ground, and only circle, square and triangle exist. Build with black shapes first.",
-              ];
-              showCutOffWarning(run, makerCall, showMakerDraft(draft));
-              continue;
-            }
-            const imageBase64 = await renderPngBase64(draft.svg);
-            // The work stands before the Critic looks at it.
-            const pendingPoster = showMakerDraft(draft);
-            speak("maker", draft.say);
-
-            await critique(run, prompt, draft, imageBase64);
-            const poster = showDraft(panels.maker.currentArea, draft);
-            poster.classList.add("is-scored");
-            pendingPoster.replaceWith(poster);
-            showCutOffWarning(run, makerCall, poster);
-            showCutOffWarning(run, run.calls.at(-1), showCritique(draft));
-            speak("critic", draft.critique.say);
-
-            const { promptScore } = draft.critique;
-            if (Number.isFinite(promptScore) && promptScore > (concept.bestScore ?? -Infinity)) {
-              concept.bestScore = promptScore;
-            }
-            concept.lastFeedback = draft.critique.feedback;
-            showConceptHeading();
-            previousDraft = draft;
-            previousImageBase64 = imageBase64;
-            notices = draft.warnings.map((warning) => `Rule warning: ${warning}`);
-            if (isStopRequested) break;
-
-            const decision = await decide(run, prompt, concept, draft, imageBase64);
             if (decision.mode === "done") {
-              doneDraft = draft;
+              doneDraft = run.drafts.find((draft) => draft.attempt === decision.afterAttempt);
               break;
             }
             if (decision.mode === "switch") {
@@ -1312,7 +1370,6 @@
               }
               break;
             }
-            note = decision.note;
           }
           showConceptHeading();
         }
@@ -1546,7 +1603,12 @@
           return poster;
         }
         if (!draft.critique) {
-          appendElement(poster, "p", "Waiting for the Critic.", "note");
+          appendElement(
+            poster,
+            "p",
+            draft.isLate ? "Drawn while the Ideator declared the work done: not judged." : "Waiting for the Critic.",
+            "note",
+          );
           return poster;
         }
         const { critique } = draft;
@@ -1638,11 +1700,19 @@
             (known) => known.conceptNumber === concept.number,
           );
           showConcept(concept);
+          // Board rounds before the concept's first judged attempt.
+          for (const decision of decisions.filter((known) => known.afterAttempt === null)) {
+            const { record, thoughtsText } = startIdeatorRecord(`Round ${decision.round}`);
+            thoughtsText.textContent = getKeyThoughts(decision.rawText ?? "");
+            showDecision(record, decision);
+          }
           for (const draft of run.drafts.filter((known) => known.conceptNumber === concept.number)) {
             showMakerDraft(draft);
             if (draft.critique) showCritique(draft);
-            for (const decision of decisions.filter((known) => known.attempt === draft.attempt)) {
-              const { record, thoughtsText } = startIdeatorRecord(`${label} after attempt ${decision.attempt}`);
+            for (const decision of decisions.filter((known) => (known.afterAttempt ?? known.attempt) === draft.attempt)) {
+              const { record, thoughtsText } = startIdeatorRecord(
+                decision.round ? `Round ${decision.round}` : `${label} after attempt ${draft.attempt}`,
+              );
               thoughtsText.textContent = getKeyThoughts(decision.rawText ?? "");
               showDecision(record, decision);
             }
@@ -1950,9 +2020,13 @@
         check(decision.mode === "switch" && decision.approach.name === "x", "decision parsed");
         check(decision.thoughts === "- one", "decision thoughts");
         check(readDecision('{"mode":"done"}').mode === "done", "done parsed");
-        check(readDecision('{"mode":"stop"}').mode === "steer", "unknown mode steers");
+        check(readDecision('{"mode":"stop"}').mode === "pass", "unknown mode passes");
         const unreadableDecision = readDecision("no json");
-        check(!unreadableDecision.isReadable && unreadableDecision.mode === "steer", "unreadable decision steers");
+        check(!unreadableDecision.isReadable && unreadableDecision.mode === "pass", "unreadable decision passes");
+        const board = { board: [], concepts: [] };
+        for (let index = 0; index < BOARD_LENGTH + 2; index += 1) postToBoard(board, "maker", "question", `q${index}`);
+        const boardLines = describeBoard(board).split("\n");
+        check(boardLines.length === BOARD_LENGTH && boardLines[0] === "#3 maker (question): q2", "board shows its last posts");
         check(resizePanelShares([30, 40, 30], 0, 10).join() === "40,30,30", "divider moves width");
         check(resizePanelShares([30, 40, 30], 1, 50).join() === "30,55,15", "panel keeps its minimum");
         const concepts = [

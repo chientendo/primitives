@@ -22,11 +22,11 @@ edge and be cropped.
    space and edge.
 3. **Feel, 0–100:** how strongly the overall impression evokes the prompt: the
    mood, tension or quiet a viewer feels before analyzing anything.
-4. **Feedback** for the Ideator, who leads the work and tells the Maker what to
-   change: what in the image works against the prompt and what to change. Be concrete about shapes, sizes, positions, rotations,
+4. **Feedback** for the Ideator, who leads the work, and the Maker, who draws
+   it: what in the image works against the prompt and what to change. Be concrete about shapes, sizes, positions, rotations,
    stretch and skew, black and white, number of shapes and empty space.
-5. **What you say:** one or two short spoken sentences to the Ideator, as in a
-   studio conversation, beginning with "Ideator,". The core of your judgement,
+5. **What you say:** one or two short spoken sentences to the Ideator and the
+   Maker, as in a studio conversation. The core of your judgement,
    honest and direct. Do not read out numbers.
 
 Rate fit to the prompt, not beauty in general. An image that is well made but
@@ -47,6 +47,6 @@ Write in {{OUTPUT_LANGUAGE}}. Answer with this JSON object only, no other text:
   "feelScore": 0,
   "feelReason": "1–2 sentences",
   "feedback": "what the Maker should change",
-  "say": "Ideator, …"
+  "say": "…"
 }
 ```
